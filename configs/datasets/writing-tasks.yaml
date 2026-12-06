@@ -1,0 +1,13 @@
+id: writing-tasks
+name: Writing tasks
+task: generate
+phase: 2
+license: lab-authored
+source: generate:writing-tasks
+local_dir: writing-tasks
+rows_expected: 20
+description: Open-ended explanations, emails, rewrites and short creative pieces, each with a reference response, its own judging criteria and instruction checks. Lab-authored.
+splits:
+  train: 4
+  test: 4
+  gold: 12

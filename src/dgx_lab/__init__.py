@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-"""dgx-lab — multi-OS config-as-code comparison lab for OpenAI-compatible runtimes."""
+"""dgx-lab — local benchmark, eval and fine-tuning lab for open LLMs."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 AUTHOR = "Shashikanth Dhanekula"
 SPDX_LICENSE = "MIT"

@@ -1,0 +1,4 @@
+{"id": "rte-01", "task": "route", "messages": [{"role": "user", "content": "Reply with only one queue: billing, support, research, or ignore. Request: The invoice total does not match the PO."}], "expect_contains": ["billing"], "max_tokens": 16}
+{"id": "rte-02", "task": "route", "messages": [{"role": "user", "content": "Reply with only one queue: billing, support, research, or ignore. Request: The login page returns 500 after deploy."}], "expect_contains": ["support"], "max_tokens": 16}
+{"id": "rte-03", "task": "route", "messages": [{"role": "user", "content": "Reply with only one queue: billing, support, research, or ignore. Request: Compare Qwen3-8B latency against the locked baseline."}], "expect_contains": ["research"], "max_tokens": 16}
+{"id": "rte-04", "task": "route", "messages": [{"role": "user", "content": "Reply with only one queue: billing, support, research, or ignore. Request: asdf qqq 000."}], "expect_contains": ["ignore"], "max_tokens": 16}

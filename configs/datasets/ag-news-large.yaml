@@ -1,0 +1,22 @@
+id: ag-news-large
+name: AG News (large)
+task: categorize
+license: unspecified-public
+source: hf:fancyzhx/ag_news
+local_dir: ag-news-large
+description: Four-way news topic. 12,000 rows sampled from train and test, split 80/10/10.
+build:
+  source: hf:fancyzhx/ag_news
+  config: default
+  hf_splits: [train, test]
+  sample: 12000
+  seed: 1
+  ratios: {train: 0.8, test: 0.1, gold: 0.1}
+  fields:
+    text: text
+    label: label
+    context: null
+    question: null
+    answer: null
+  label_names: [World, Sports, Business, Sci/Tech]
+  prompt: "Reply with exactly one category from: {labels}.\n\n{text}"

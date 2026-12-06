@@ -1,0 +1,35 @@
+id: deepseek-r1-qwen-7b
+name: DeepSeek R1 Distill Qwen 7B
+repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+family: deepseek
+modality: text
+role: serve
+phase: 2
+local_dir: deepseek-r1-qwen-7b
+dtype: bfloat16
+params_b: 7.6
+alignment: rlvr
+engine: vllm
+reasoning: true
+served_name: deepseek-r1-qwen-7b
+license: mit
+tasks:
+  - smoke
+  - summarize
+  - extract
+  - categorize
+  - route
+play:
+  max_tokens: 16
+  temperature: 0.0
+  thinking: false
+  observation_format: structured
+serve:
+  max_model_len: 8192
+  gpu_memory_utilization: 0.75
+  extra_args: []
+campaign:
+  max_tokens: 64
+  strip_reasoning: true
+  disable_thinking: false
+notes: RLVR distillation of DeepSeek-R1. Served one at a time on the existing loopback vLLM server.

@@ -1,0 +1,52 @@
+/* Models page: serving pill, row actions, card form. Shared tokens come from index.css. */
+.models-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+.models-head-actions .pill { white-space: normal; max-width: 28rem; }
+
+.model-form { display: grid; gap: 0.85rem; }
+.model-form-check { align-self: end; padding-bottom: 0.45rem; font-size: 0.85rem; }
+.model-form-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.model-form-tasks legend { padding: 0 0.3rem; color: var(--muted); font-size: 0.82rem; }
+
+.model-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.4rem; }
+.job-failed-log { margin: 0 0 0.6rem; font-size: 0.8rem; }
+.job-failed-log summary { cursor: pointer; color: var(--muted); }
+
+.models-settings-cell { font-size: 0.8rem; }
+.model-settings { display: grid; gap: 0.85rem; }
+.model-settings .model-settings-count { justify-self: end; font-size: 0.74rem; }
+.model-settings .generation-settings { margin-top: 0; padding-top: 0.85rem; }
+.model-settings .gen-note { margin: 0.5rem 0 0; font-size: 0.78rem; }
+.model-settings .model-settings-effect { margin: 0; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; }
+.model-settings .model-settings-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* Model form: where the model runs */
+.model-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+.model-sources legend { margin-bottom: 0.4rem; color: var(--muted); font-size: 0.82rem; }
+.model-source { position: relative; display: grid; gap: 0.25rem; align-content: start; padding: 0.65rem 0.75rem 0.65rem 2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 0.84rem; }
+.model-source input { position: absolute; left: 0.7rem; top: 0.8rem; accent-color: var(--accent); }
+.model-source.on { border-color: var(--accent); background: rgba(198, 245, 78, 0.06); }
+.model-source:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.model-sources:disabled .model-source { cursor: default; }
+.model-sources:disabled .model-source:not(.on) { display: none; }
+.model-form .field small { font-size: 0.76rem; }
+.model-remote { display: grid; gap: 0.4rem; font-size: 0.84rem; }
+
+/* Models table: where each model runs */
+.model-runs-on { display: grid; gap: 0.15rem; font-size: 0.84rem; }
+.model-runs-on .muted { font-size: 0.76rem; overflow-wrap: anywhere; }
+.model-probe { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; }

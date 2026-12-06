@@ -1,0 +1,24 @@
+id: judge
+name: LLM judge
+default: false
+tasks:
+  - summarize
+  - extract
+primary: judge_score_mean
+scorer_id: judge-v1
+description: A served model grades each prediction 1-5 against the reference with a versioned rubric. Opt-in. Scores depend on the judge model and the rubric hash stored in run meta.
+metrics:
+  - judge_score_mean
+  - judge_pass_rate
+  - judge_format_rate
+  - mean_f1
+gates:
+  - judge_score_mean
+  - judge_pass_rate
+  - mean_f1
+  - mean_latency_ms
+definitions:
+  judge_score_mean: Mean judge score, each 1-5 verdict mapped to 0..1 as (score-1)/4. Unparsable replies count as 0.
+  judge_pass_rate: Fraction of cases the judge scored 4 or 5.
+  judge_format_rate: Fraction of judge replies that held a parsable 1-5 verdict.
+  mean_f1: Mean bag-of-words F1 between prediction and reference, kept for reference.

@@ -1,0 +1,14 @@
+id: rag-claims
+kind: json
+description: Splits an answer into short standalone factual claims, the first step of faithfulness.
+prompt: |-
+  Break the answer below into short, standalone factual claims. Resolve pronouns so each claim reads on its own.
+  Leave out greetings, hedges and restatements of the question.
+
+  Question:
+  {question}
+
+  Answer:
+  {prediction}
+
+  Reply with only a JSON object: {{"claims": ["<claim>", ...]}}. Use an empty list when the answer states no facts.

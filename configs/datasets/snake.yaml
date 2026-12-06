@@ -1,0 +1,13 @@
+id: snake
+name: Snake
+task: decide
+phase: 2
+license: lab-authored
+source: generate:snake
+local_dir: snake
+rows_expected: 120
+description: 80/20/20 Snake boards. Eat two pellets. The system places the next one. East-only crashes. Generated locally.
+splits:
+  train: 80
+  test: 20
+  gold: 20

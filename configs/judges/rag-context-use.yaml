@@ -1,0 +1,16 @@
+id: rag-context-use
+kind: json
+description: Marks each retrieved context as useful or not for reaching the reference answer. Feeds context precision.
+prompt: |-
+  For each numbered context, decide whether it is useful for answering the question with the reference answer.
+
+  Question:
+  {question}
+
+  Reference answer:
+  {reference}
+
+  Contexts:
+  {contexts}
+
+  Reply with only a JSON object: {{"useful": [true|false, ...]}}, one entry per context, in order.

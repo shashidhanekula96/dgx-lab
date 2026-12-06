@@ -1,0 +1,17 @@
+id: gen-pairwise
+kind: json
+description: Picks the better of two responses to the same task. Run in both orders to cancel position bias.
+prompt: |-
+  Two responses answer the same task. Decide which one is better overall: correct, helpful, clear and following
+  every instruction in the task. Length is not a virtue by itself.
+
+  Task:
+  {prompt}
+
+  Response A:
+  {first}
+
+  Response B:
+  {second}
+
+  Reply with only a JSON object: {{"winner": "A" | "B" | "tie", "reason": "<one short sentence>"}}.

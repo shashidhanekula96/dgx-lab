@@ -4,18 +4,56 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Security
+## [0.3.0] - 2026-12-05
 
-- `scripts/phase1 serve` now refuses to publish on all interfaces (`0.0.0.0`, `::`), as the docs
-  already stated; use `127.0.0.1` or one specific interface IP.
-- Expanded `SECURITY.md`: response targets, scope, security model, what run records contain,
-  supply chain and an operator hardening checklist.
-- `.gitattributes` (LF line endings, scripts stay runnable from Windows checkouts), `CODEOWNERS`,
-  and `.gitignore` patterns for model weights.
+The full lab: a local UI for downloading or connecting models, running model × dataset benchmarks, ranking them on a
+leaderboard, and fine-tuning. The command-line harness from 0.2.x keeps working and is still what the PyPI package
+installs; the UI runs from a clone (`./startup.sh` or `docker compose up`).
 
 ### Added
 
-- Reasoning-model support: `<think>` blocks and server-side `reasoning_content` / `reasoning` are separated from the answer before scoring, kept on each case, and counted in `reasoning_cases`. Replies cut off mid-reasoning fail with a hint to raise `max_tokens`. Opt out with `eval.strip_reasoning: false`.
+- **Lab UI and API** on 127.0.0.1:8080 with grouped navigation (Set up · Test · Results · Improve) and a Get started
+  checklist on Overview.
+- **Model backends:** vLLM on NVIDIA GPUs (`linux/arm64` DGX Spark and `linux/amd64`, digest-pinned image per
+  platform), Ollama (the lab pulls models, no swapping), and any OpenAI-compatible endpoint (LM Studio, llama.cpp,
+  vLLM/TGI clusters, OpenAI, OpenRouter). Remote hosts need `allow_remote: true` on the model card and https; keys
+  are read only from the environment variable the card names. **Test connection** on the Models page.
+- **Benchmarks:** N models × M datasets for classification, extraction and summaries, instruction following,
+  probability estimates, tool use, grounded answers (RAG), writing quality and domain expertise, with one judge pass
+  at the end and a per-benchmark ranking.
+- **Leaderboard** (model × dataset matrix, weighted rankings, side by side with paired significance tests) and
+  **Runs**, where every run is frozen with its config, dataset hash, prompt, answers, latency, tokens and energy.
+- **Quick run** for one model with full control over prompt and generation settings; **Prompts** with a playground;
+  **Arena** (Snake) for chat and decision models.
+- **Datasets:** built-in sets for every task kind; add JSONL, CSV, Parquet or Hugging Face data with duplicate,
+  leakage and imbalance checks.
+- **Training:** LoRA or full fine-tune with data fixes, a learning-rate finder, grid search, seeds and learning
+  curves; tuned models are registered and scored against their base.
+- `dgxlab doctor` (what this machine can run), `score`, `download-model`, `serve`, `stop-serving` and `train`
+  commands; `dgxlab-server` for the API and UI.
+- Reasoning-model support: `<think>` blocks and server-side `reasoning_content` / `reasoning` are separated from the
+  answer before scoring, kept on each case, and counted in `reasoning_cases`. Replies cut off mid-reasoning fail with
+  a hint to raise `max_tokens`. Opt out with `eval.strip_reasoning: false`.
+- `./startup.sh` for Linux and macOS, a Docker image and `docker-compose.yml` (with an optional Ollama profile), and
+  CI jobs for the UI, browser tests and the Docker build.
+
+### Security
+
+- The lab API and UI listen on 127.0.0.1 only; the lab's vLLM container publishes on 127.0.0.1 only.
+  `scripts/phase1 serve` refuses any other bind address.
+- The vLLM API key is passed as `VLLM_API_KEY`, never on the command line, and `--trust-remote-code` is off unless a
+  model card adds it (JEV, which ships custom code, keeps it).
+- Expanded `SECURITY.md`: response targets, scope, security model, what run records contain, supply chain and an
+  operator hardening checklist.
+- `.gitattributes` (LF line endings, scripts stay runnable from Windows checkouts), `CODEOWNERS`, and `.gitignore`
+  patterns for model weights.
+
+### Changed
+
+- `dgxlab check-host` and the runtime candidate `requires:` block are shared by the CLI and the lab; vLLM admit checks
+  both the candidate's `requires:` and the image platform.
+- CI tests Linux and macOS × Python 3.11–3.13. The lab is not supported natively on Windows (use WSL);
+  `startup.bat` starts the lab inside WSL.
 
 ## [0.2.1] - 2026-11-21
 

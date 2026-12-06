@@ -1,0 +1,4 @@
+{"id": "cat-01", "task": "categorize", "messages": [{"role": "user", "content": "Label exactly one of: summarize, extract, route, other. Text: Compress this meeting note into one sentence."}], "expect_contains": ["summarize"], "max_tokens": 16}
+{"id": "cat-02", "task": "categorize", "messages": [{"role": "user", "content": "Label exactly one of: summarize, extract, route, other. Text: Pull the invoice total into JSON."}], "expect_contains": ["extract"], "max_tokens": 16}
+{"id": "cat-03", "task": "categorize", "messages": [{"role": "user", "content": "Label exactly one of: summarize, extract, route, other. Text: Send this ticket to the billing queue."}], "expect_contains": ["route"], "max_tokens": 16}
+{"id": "cat-04", "task": "categorize", "messages": [{"role": "user", "content": "Label exactly one of: summarize, extract, route, other. Text: What is the weather in Oslo?"}], "expect_contains": ["other"], "max_tokens": 16}

@@ -1,0 +1,4 @@
+{"id": "sum-01", "task": "summarize", "messages": [{"role": "user", "content": "Summarize in one sentence: The lab bench recorded 42C GPU temp, 8W draw, and a passing host gate on the Spark."}], "expect_contains": ["42"], "max_tokens": 64}
+{"id": "sum-02", "task": "summarize", "messages": [{"role": "user", "content": "Summarize in one sentence: Disk has 3.4 TB free. Qwen3-8B weights are local. Serving is still unlocked."}], "expect_contains": ["Qwen"], "max_tokens": 64}
+{"id": "sum-03", "task": "summarize", "messages": [{"role": "user", "content": "Summarize in one sentence: Three runs failed KPI gates and one run was only frozen, with no metrics file."}], "expect_contains": ["run"], "max_tokens": 64}
+{"id": "sum-04", "task": "summarize", "messages": [{"role": "user", "content": "Summarize in one sentence: The API token stays on loopback. No service binds to 0.0.0.0."}], "expect_contains": ["loopback"], "max_tokens": 64}

@@ -1,0 +1,22 @@
+extends: base.yaml
+
+name: tasks-qwen3-8b
+description: Phase 2 — same Qwen3-8B endpoint scored on the four task sets.
+
+model:
+  repo: Qwen/Qwen3-8B
+  served_name: qwen3-8b
+
+eval:
+  golden: evals/tasks/summarize.jsonl
+  suite: tasks
+  datasets:
+    - lab-summarize
+    - lab-extract
+    - lab-categorize
+    - lab-route
+
+tags:
+  - phase2
+  - tasks
+  - qwen3-8b

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Write the 800/100/100 JEV/Laya RLCD sets under $DGX_LAB_ROOT/datasets.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+cd "${ROOT}"
+uv run python -m dgx_lab.rlcd_corpus "$@"

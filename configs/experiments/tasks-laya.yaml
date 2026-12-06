@@ -1,0 +1,19 @@
+extends: base.yaml
+
+name: tasks-laya
+description: RLCD Laya on the 100-row rlcd-choice-large gold split. Scored in-process; does not start vLLM.
+
+model:
+  repo: convaiinnovations/laya
+  served_name: laya
+  alignment: rlcd
+  engine: laya
+
+eval:
+  suite: categorize
+
+tags:
+  - phase2
+  - rlcd
+  - laya
+  - decision

@@ -1,0 +1,34 @@
+# Run the lab without installing Python or Node. Data lives in ./lab-data (models, datasets, runs).
+#
+#   docker compose up                    # use Ollama on this machine, or OpenAI-compatible endpoints
+#   docker compose --profile ollama up   # also start Ollama in a container
+#
+# Open http://127.0.0.1:8080 and follow Get started. Local vLLM serving needs the host install (./startup.sh).
+
+services:
+  lab:
+    build: .
+    image: dgx-lab:local
+    hostname: dgx-lab
+    ports:
+      - "127.0.0.1:${DGX_LAB_API_PORT:-8080}:8080"
+    volumes:
+      - ./lab-data:/data
+    environment:
+      # Ollama on the host by default; with --profile ollama set OLLAMA_HOST=http://ollama:11434.
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      # These hosts are this machine (or its private compose network), so no allow_remote is needed.
+      DGX_LAB_TRUSTED_HOSTS: host.docker.internal,ollama
+      HF_TOKEN: ${HF_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.30.8
+    volumes:
+      - ./lab-data/ollama:/root/.ollama
+    restart: unless-stopped

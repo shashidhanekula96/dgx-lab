@@ -1,0 +1,13 @@
+id: expert-sample
+name: Expertise starter
+task: expert
+phase: 2
+license: lab-authored
+source: generate:expert-sample
+local_dir: expert-sample
+rows_expected: 36
+description: Multiple-choice and short-answer questions across mathematics, physics, chemistry, biology, computer science and economics, scored by domain. Lab-authored.
+splits:
+  train: 6
+  test: 6
+  gold: 24

@@ -1,0 +1,25 @@
+id: token-overlap
+name: Token overlap
+tasks:
+  - summarize
+primary: mean_f1
+scorer_id: token-overlap-v1
+description: Token F1 and ROUGE-1 unigram overlap. Both are functions of the prediction and the reference.
+metrics:
+  - mean_f1
+  - rouge1
+  - exact_match
+  - success_rate
+  - format_validity_rate
+gates:
+  - success_rate
+  - exact_match
+  - mean_f1
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  mean_f1: Mean bag-of-words F1 between prediction and reference.
+  rouge1: Mean unigram overlap F1. Same tokenization as token F1, so the two agree.
+  exact_match: Fraction of normalized strings that are equal.
+  success_rate: Fraction of cases with token F1 at least 0.35.
+  format_validity_rate: Fraction of predictions that are non-empty after normalization.

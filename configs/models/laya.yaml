@@ -1,0 +1,20 @@
+id: laya
+name: Laya
+repo: convaiinnovations/laya
+family: laya
+modality: text
+role: serve
+phase: 2
+local_dir: laya
+dtype: float32
+params_b: 0.42
+alignment: rlcd
+engine: laya
+license: apache-2.0
+tasks:
+  - categorize
+  - route
+  - probability
+play:
+  observation_format: structured
+notes: RLCD decision model. One forward pass returns a calibrated choice or probability. Loaded in-process for a single run, then released.

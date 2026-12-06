@@ -32,6 +32,18 @@ def ensure_data_layout(root: Path | None = None) -> Path:
     return root
 
 
+def assert_under(path: Path, *roots: Path) -> Path:
+    """Resolve ``path`` and refuse anything outside the given roots."""
+    resolved = path.resolve()
+    for root in roots:
+        try:
+            resolved.relative_to(root.resolve())
+            return resolved
+        except ValueError:
+            continue
+    raise ValueError(f"refusing path outside allowed roots: {resolved}")
+
+
 def load_yaml(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh) or {}

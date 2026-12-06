@@ -1,0 +1,13 @@
+id: rag-sample
+name: Grounded answers
+task: rag
+phase: 2
+license: lab-authored
+source: generate:rag-sample
+local_dir: rag-sample
+rows_expected: 120
+description: 120 distinct questions about fictional products, each with three retrieved passages. Most have the answer in one passage; some add a look-alike product with a different value, and some cannot be answered from the passages at all. Fictional facts mean outside knowledge cannot stand in for the context. Generated locally.
+splits:
+  train: 48
+  test: 24
+  gold: 48

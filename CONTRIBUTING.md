@@ -2,55 +2,86 @@
 
 Copyright (c) 2026 Shashikanth Dhanekula. SPDX-License-Identifier: MIT.
 
-Thanks for helping improve **dgx-lab**! By participating you agree to the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+Thanks for helping improve **dgx-lab**! Bug reports, datasets, scorers and backends are all welcome. By
+participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as
+described in [SECURITY.md](SECURITY.md).
 
-## Setup
+## Set up
 
 ```bash
-# Linux / macOS / Windows (PowerShell or cmd)
-uv sync --group dev
-uv run pytest -q
-uv run ruff check src tests && uv run ruff format --check src tests
-uv run dgxlab check-host
+uv sync --group dev                       # add --extra decision / train / vision for those features
+cd web && npm ci && cd ..
+./startup.sh                              # API + built UI on http://127.0.0.1:8080
+START_UI=1 ./startup.sh                   # also the Vite dev UI on :5173 with hot reload
+uv run dgxlab doctor                      # which backends this machine can run
 ```
 
-Line endings are normalised to LF by `.gitattributes`, so Windows checkouts work
-without extra git settings. `scripts/phase1` must stay LF.
+You do not need a GPU: Ollama and OpenAI-compatible endpoints cover everything except local vLLM serving and
+training. Line endings are normalised to LF by `.gitattributes`; `scripts/phase1` must stay LF.
+
+## Before you open a pull request
+
+```bash
+uv run pytest -q -m "not live"                            # no GPU, Docker or network needed
+uv run ruff check src tests && uv run ruff format --check src tests
+cd web && npm run lint && npm run build                   # UI
+PLAYWRIGHT_START_SERVER=1 npx playwright test             # browser tests against a fresh, empty lab
+```
+
+CI runs the same checks on every pull request (pytest on Linux and macOS × Python 3.11–3.13), plus a wheel
+install check and a Docker build.
 
 ## Rules
 
-1. Keep the header on first-party files under `src/`, `tests/`, and `scripts/phase1`
-   (CI checks for it):
+1. Keep the header on first-party files under `src/dgx_lab/`, `tests/`, and `scripts/phase1` (a test checks it):
 
    ```text
    Copyright (c) 2026 Shashikanth Dhanekula
    SPDX-License-Identifier: MIT
    ```
 
-   For substantial new files you may add your own line below it, e.g.
-   `Copyright (c) 2026 Your Name`. Contributions are licensed under MIT.
-2. Don't hardcode DGX Spark / aarch64 as a global requirement. Spark-specific
-   constraints belong in a runtime candidate `requires:` block.
-3. Endpoint security: loopback may use `http://` (and `--no-auth`); remote/cluster
-   must use `https://` + bearer token. Never log or persist tokens.
-4. Use `uv sync --frozen --group dev` in CI; update `uv.lock` when changing deps.
-5. Add or update tests for behavioral changes. Tests must not need a GPU, Docker,
-   or network access (use the fake server in `tests/test_connectivity.py`).
-6. Sign off your commits (`git commit -s`) to certify the
+   For substantial new files you may add your own line below it, e.g. `Copyright (c) 2026 Your Name`.
+   Contributions are licensed under MIT.
+2. **Local first.** The API binds to 127.0.0.1. Loopback may use `http://` (and `--no-auth`); remote hosts need
+   https, and in the lab `allow_remote: true` on the model card. Never log or persist API keys: read them from the
+   environment variable a card names.
+3. Don't hardcode DGX Spark / aarch64 as a global requirement. Spark-specific constraints belong in a runtime
+   candidate `requires:` block.
+4. **Config as code.** New models, datasets, prompts and scorers are YAML files under `configs/`; the UI edits the
+   same files and every card is validated (`model_cards.py`, `checks.py`).
+5. **Reproducible runs.** A run freezes its config, dataset hash, prompt and settings. Do not add hidden inputs.
+6. **Plain words in the UI.** `web/src/lib/terms.ts` and `web/src/lib/glossary.ts` hold the names users see; the
+   browser tests fail if internal names (runner, library, sweep…) reach the screen.
+7. Add or update tests for behavioural changes. Tests must not need a GPU, Docker or network access (use the fake
+   server in `tests/test_connectivity.py`). Use `uv sync --frozen` in CI; update `uv.lock` when changing deps.
+8. Sign off your commits (`git commit -s`) to certify the
    [Developer Certificate of Origin](https://developercertificate.org/).
+
+## How the code is laid out
+
+| Path | What lives there |
+|---|---|
+| `src/dgx_lab/pipeline.py` | One run: predict, score, KPI targets, frozen record |
+| `src/dgx_lab/endpoints.py` | Where a model card's chat calls go (lab vLLM, Ollama, OpenAI-compatible) and the URL policy |
+| `src/dgx_lab/endpoint.py`, `evals.py` | The command-line harness: endpoint validation, golden eval, reasoning split |
+| `src/dgx_lab/eval_suites.py` | Benchmarks: N models × M datasets, one judge pass |
+| `src/dgx_lab/model_server.py` | Download weights, serve one vLLM container, Ollama pulls |
+| `src/dgx_lab/training/` | Fine-tuning: data checks, preflight, trainers, experiments |
+| `src/dgx_lab/api/` | FastAPI routes, one file per area |
+| `web/src/pages/` | One folder or file per tab |
+| `configs/` | Model cards, datasets, prompts, scoring libraries, judges, KPI targets |
+
+Model engines are resolved in `src/dgx_lab/endpoints.py`. An engine that speaks `/v1/chat/completions` usually needs
+only a new branch in `resolve()` and a card schema entry in `model_cards.validate_endpoint`.
 
 ## Pull requests
 
-- `main` is protected: every change goes through a pull request, and all CI checks
-  (ruff, plus pytest on Linux/macOS/Windows × Python 3.11-3.13) must pass before merging.
-- Describe the host profile you tested on (`uv run dgxlab check-host`) and, if
-  relevant, which backend (vLLM, Ollama, gateway, …).
-- Include pytest output.
-- Do not commit `.env`, `.api_token`, model weights, run records, or lab data
-  under `~/dgx-lab`.
-- Add a line to `CHANGELOG.md` under *Unreleased*.
-- Security issues: don't open a PR or issue. Follow [SECURITY.md](SECURITY.md).
+- `main` is protected: every change goes through a pull request, and the CI checks must pass before merging.
+- Describe the host you tested on (`uv run dgxlab doctor`) and, if relevant, which backend (vLLM, Ollama, an
+  endpoint).
+- Do not commit `.env`, `.api_token`, model weights, run records, or lab data under `~/dgx-lab`.
+- Update the matching doc (`README.md`, `docs/`, `.env.example`) when behaviour or configuration changes, and add a
+  line to `CHANGELOG.md` under *Unreleased*.
 
 ## Releasing (maintainers)
 

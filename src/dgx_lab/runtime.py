@@ -1,11 +1,10 @@
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-"""Runtime admit / smoke / lock for digest-pinned vLLM container images."""
+"""Runtime admit / smoke / lock for pinned ARM64 vLLM container digests."""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import re
 import socket
@@ -16,10 +15,9 @@ from typing import Any
 
 import httpx
 
-from dgx_lab import API_TOKEN_ENV
 from dgx_lab.endpoint import EndpointError, assert_loopback_bind, auth_headers, validate_endpoint
-from dgx_lab.host import detect_profile, profile_matches_requires
 from dgx_lab.paths import data_root, load_config
+from dgx_lab.ports import MODEL_BASE_URL
 from dgx_lab.tracking import read_lock_record, write_json, write_lock_record
 
 DIGEST_RE = re.compile(r"^sha256:[a-f0-9]{64}$")
@@ -42,8 +40,8 @@ def parse_image_pin(image: str) -> tuple[str, str]:
 
 
 def require_vllm_image_env(env: dict[str, str] | None = None) -> str:
-    env = env or os.environ
-    value = env.get("VLLM_IMAGE", "").strip()
+    environ = os.environ if env is None else env
+    value = environ.get("VLLM_IMAGE", "").strip()
     if not value:
         raise AdmitError(
             "VLLM_IMAGE is required for admit. Example: export VLLM_IMAGE='vllm/vllm-openai@sha256:<64hex>'"
@@ -52,12 +50,13 @@ def require_vllm_image_env(env: dict[str, str] | None = None) -> str:
     return value
 
 
-def buildx_platform_preflight(
-    image: str,
-    *,
-    required_platforms: list[str] | None = None,
-) -> dict[str, Any]:
-    """Inspect image manifest via Buildx; optionally require specific platforms."""
+def buildx_platform_preflight(image: str, platform: str | None = None) -> dict[str, Any]:
+    """Inspect image manifest via Buildx; require ``platform`` (default: this host's, e.g. linux/arm64)."""
+    from dgx_lab.host import host_platform
+
+    want = platform or host_platform()
+    want_arch = want.split("/", 1)[1]
+    aliases = {"arm64": {"arm64", "aarch64"}, "amd64": {"amd64", "x86_64"}}.get(want_arch, {want_arch})
     parse_image_pin(image)
     proc = subprocess.run(
         ["docker", "buildx", "imagetools", "inspect", image],
@@ -71,44 +70,48 @@ def buildx_platform_preflight(
         raise AdmitError(f"buildx imagetools inspect failed for {image}: {text[:400]}")
 
     platforms = _parse_platforms(text)
-    required = [p.lower() for p in (required_platforms or [])]
-    matched: list[str] = []
-    for req in required:
-        if "/" not in req:
-            continue
-        want_os, want_arch = req.split("/", 1)
-        arch_aliases = {want_arch}
-        if want_arch in {"arm64", "aarch64"}:
-            arch_aliases.update({"arm64", "aarch64"})
-        ok = any(
-            p.get("os", "").lower() == want_os and p.get("architecture", "").lower() in arch_aliases
-            for p in platforms
-        )
-        if not ok:
-            lowered = text.lower()
-            if req in lowered or (want_arch == "arm64" and "linux/arm64" in lowered):
-                ok = True
-        if ok:
-            matched.append(req)
-        else:
-            raise AdmitError(
-                f"Required platform {req} not found for {image}. Platforms seen: {platforms or 'none'}"
-            )
-
+    ok = any(p.get("os") == "linux" and p.get("architecture") in aliases for p in platforms)
+    # Single-arch manifests may only show Platform once without Manifests list
+    if not ok:
+        lowered = text.lower()
+        if any(f"linux/{a}" in lowered for a in aliases) or (
+            "architecture:" in lowered and any(a in lowered for a in aliases)
+        ):
+            ok = True
+    # A single-arch v2 manifest lists no platform. The local image still does.
+    if not ok:
+        local = _local_image_platform(image)
+        if local in {f"linux/{a}" for a in aliases}:
+            ok = True
+            platforms = [{"os": "linux", "architecture": want_arch}]
+    if not ok:
+        raise AdmitError(f"No {want} platform found for {image}. Platforms seen: {platforms or 'none'}")
     return {
         "image": image,
+        "platform": want,
         "platforms": platforms,
-        "required_platforms": required,
-        "matched_platforms": matched,
+        "arm64": want_arch == "arm64",
         "inspect_excerpt": "\n".join(text.splitlines()[:40]),
     }
 
 
 def buildx_arm64_preflight(image: str) -> dict[str, Any]:
-    """Backward-compatible ARM64-only preflight used by Spark candidates."""
-    result = buildx_platform_preflight(image, required_platforms=["linux/arm64"])
-    result["arm64"] = True
-    return result
+    """The DGX Spark preflight: require linux/arm64."""
+    return buildx_platform_preflight(image, "linux/arm64")
+
+
+def _local_image_platform(image: str) -> str | None:
+    proc = subprocess.run(
+        ["docker", "image", "inspect", image, "--format", "{{.Os}}/{{.Architecture}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    if proc.returncode != 0:
+        return None
+    text = proc.stdout.strip().lower()
+    return text or None
 
 
 def _parse_platforms(inspect_text: str) -> list[dict[str, str]]:
@@ -117,6 +120,7 @@ def _parse_platforms(inspect_text: str) -> list[dict[str, str]]:
     for line in inspect_text.splitlines():
         stripped = line.strip()
         if stripped.lower().startswith("platform:"):
+            # e.g. Platform: linux/arm64
             value = stripped.split(":", 1)[1].strip()
             if "/" in value:
                 os_name, arch = value.split("/", 1)
@@ -138,13 +142,12 @@ def admit_candidate(
     *,
     env: dict[str, str] | None = None,
     root: Path | None = None,
-    probe_docker_gpu: bool = False,
 ) -> dict[str, Any]:
     """
     Preflight a digest-pinned vLLM image.
 
     Does **not** lock. Records an admit attempt under records/admits/.
-    Applies candidate ``requires`` against the detected host profile.
+    Requires ``VLLM_IMAGE='...@sha256:...'`` matching candidate config when set.
     """
     cfg = load_config(candidate_config)
     image = require_vllm_image_env(env)
@@ -158,42 +161,14 @@ def admit_candidate(
         )
 
     requires = cfg.get("requires") or (cfg.get("runtime") or {}).get("requires") or {}
-    profile = detect_profile(probe_docker_gpu=probe_docker_gpu)
-    mismatches = profile_matches_requires(profile, requires if isinstance(requires, dict) else {})
-    if mismatches:
-        raise AdmitError("Host does not satisfy candidate requires: " + "; ".join(mismatches))
+    if isinstance(requires, dict) and requires:
+        from dgx_lab.host import detect_profile, profile_matches_requires
 
-    runtime_platform = (cfg.get("runtime") or {}).get("platform")
-    required_platforms: list[str] = []
-    if isinstance(runtime_platform, str) and runtime_platform:
-        required_platforms = [runtime_platform]
-    elif isinstance(requires, dict) and requires.get("platform"):
-        plat = requires["platform"]
-        required_platforms = [plat] if isinstance(plat, str) else list(plat)
+        mismatches = profile_matches_requires(detect_profile(), requires)
+        if mismatches:
+            raise AdmitError("Host does not satisfy candidate requires: " + "; ".join(mismatches))
 
-    if required_platforms:
-        preflight = buildx_platform_preflight(image, required_platforms=required_platforms)
-    else:
-        # No platform pin — still inspect so admit records platforms, but do not fail.
-        parse_image_pin(image)
-        proc = subprocess.run(
-            ["docker", "buildx", "imagetools", "inspect", image],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=120,
-        )
-        text = proc.stdout + proc.stderr
-        if proc.returncode != 0:
-            raise AdmitError(f"buildx imagetools inspect failed for {image}: {text[:400]}")
-        preflight = {
-            "image": image,
-            "platforms": _parse_platforms(text),
-            "required_platforms": [],
-            "matched_platforms": [],
-            "inspect_excerpt": "\n".join(text.splitlines()[:40]),
-        }
-
+    preflight = buildx_platform_preflight(image)
     source = (cfg.get("candidate") or {}).get("source") or cfg.get("source")
     inspected_at = (cfg.get("candidate") or {}).get("inspected_at") or cfg.get("inspected_at")
 
@@ -205,19 +180,13 @@ def admit_candidate(
         "candidate_config": str(candidate_config.resolve()),
         "candidate_source": source,
         "candidate_inspected_at": inspected_at,
-        "requires": requires,
-        "host": profile.to_dict(),
         "buildx": {
-            "platforms": preflight.get("platforms"),
-            "required_platforms": preflight.get("required_platforms"),
-            "matched_platforms": preflight.get("matched_platforms"),
-            "arm64": any(
-                (p.get("architecture") or "").lower() in {"arm64", "aarch64"}
-                for p in (preflight.get("platforms") or [])
-            ),
+            "arm64": preflight["arm64"],
+            "platform": preflight["platform"],
+            "platforms": preflight["platforms"],
         },
         "locked": False,
-        "notes": "Preflight only — run smoke on this host before lock.",
+        "notes": "Preflight only — run smoke on this Spark before lock.",
     }
     root = root or data_root()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -228,31 +197,25 @@ def admit_candidate(
 
 
 def loopback_bound(host: str, port: int) -> bool:
-    """Return True if something is listening on loopback:port."""
-    if not is_loopback_host_compat(host):
+    """Return True if something is listening on 127.0.0.1:port (not verifying 0.0.0.0)."""
+    if host not in {"127.0.0.1", "localhost"}:
         return False
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(1.0)
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
-def is_loopback_host_compat(host: str) -> bool:
-    from dgx_lab.endpoint import is_loopback_host
-
-    return is_loopback_host(host)
-
-
 def assert_loopback_only(bind_host: str) -> None:
-    """Compat wrapper — raises AdmitError for non-loopback binds."""
-    try:
-        assert_loopback_bind(bind_host, allow_non_loopback=False)
-    except EndpointError as exc:
-        raise AdmitError(str(exc)) from exc
+    if bind_host not in {"127.0.0.1", "localhost"}:
+        raise AdmitError(
+            f"Refusing smoke: bind host must be loopback, got {bind_host!r}. "
+            "Do not expose the lab API on 0.0.0.0."
+        )
 
 
 def smoke_chat(
     *,
-    base_url: str = "http://127.0.0.1:8000",
+    base_url: str = MODEL_BASE_URL,
     token: str | None = None,
     model: str = "qwen3-8b",
     timeout: float = 120.0,
@@ -260,7 +223,7 @@ def smoke_chat(
     allow_remote: bool = False,
 ) -> dict[str, Any]:
     """POST a tiny chat completion; require token + validated endpoint."""
-    token = token if token is not None else os.environ.get(API_TOKEN_ENV, "")
+    token = token if token is not None else os.environ.get("DGX_LAB_API_TOKEN", "")
     try:
         if not allow_remote:
             assert_loopback_bind(bind_host, allow_non_loopback=False)
@@ -339,6 +302,8 @@ def lock_runtime(
     admit = None
     latest = root / "records" / "admit.latest.json"
     if latest.exists():
+        import json
+
         admit = json.loads(latest.read_text(encoding="utf-8"))
     if not admit:
         raise AdmitError("No admit.latest.json — run admit before lock")
@@ -368,7 +333,7 @@ def lock_runtime(
         "locked": True,
         "compatibility_claim": (
             "Smoke passed on this host for the locked digest+model. "
-            "Hardware-specific production claims remain operator-owned."
+            "sm_121 / Qwen3-8B production claims remain operator-owned."
         ),
     }
     path = write_lock_record(payload, root=root)

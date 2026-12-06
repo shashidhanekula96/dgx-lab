@@ -1,0 +1,27 @@
+/* Charts on the run pages. One colour per meaning: blue = latency, lime = power, amber = tail (p95) and overhead. */
+.run-detail .ch-wrap { width: 100%; }
+.run-detail .ch-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+.run-detail .ch-grid { stroke: var(--line); stroke-width: 1; }
+.run-detail .ch-tick { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.run-detail .ch-n { fill: var(--faint); }
+.run-detail .ch-label { fill: var(--muted); font-size: 11px; }
+.run-detail .ch-line { fill: none; stroke: var(--info); stroke-width: 1.6; stroke-linejoin: round; }
+.run-detail .ch-line.ch-power { stroke: var(--accent); }
+.run-detail .ch-bar { fill: var(--info); }
+.run-detail .ch-ref { stroke-width: 1.2; stroke-dasharray: 5 4; }
+.run-detail .ch-p50 { stroke: var(--muted); }
+.run-detail .ch-p95 { stroke: var(--warn); }
+.run-detail .ch-reftext { fill: var(--text); font-size: 11px; font-family: var(--mono); }
+.run-detail .ch-clip { fill: var(--warn); }
+.run-detail .ch-cross { stroke: var(--line-strong); stroke-width: 1; }
+.run-detail .ch-dot { fill: var(--info); stroke: var(--panel); stroke-width: 2; }
+.run-detail .ch-readout { min-height: 1.2rem; color: var(--muted); font-size: 0.8rem; font-family: var(--mono); }
+
+.run-detail .ch-break-bar { display: flex; gap: 2px; height: 1.1rem; border-radius: 6px; overflow: hidden; background: var(--bg); }
+.run-detail .ch-seg-model { background: var(--info); }
+.run-detail .ch-seg-overhead { background: var(--warn); }
+.run-detail .ch-seg-load { background: var(--faint); }
+.run-detail .ch-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.2rem; list-style: none; margin: 0.55rem 0 0; padding: 0; font-size: 0.85rem; }
+.run-detail .ch-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.run-detail .ch-swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; }
+.run-detail .ch-narrow { max-width: 520px; margin: 0 auto; }

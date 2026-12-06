@@ -1,0 +1,27 @@
+extends: base.yaml
+
+name: tasks-r1-qwen-7b
+description: RLVR DeepSeek-R1-Distill-Qwen-7B on the same loopback vLLM server, one model at a time.
+
+runtime:
+  candidate: configs/runtime-candidates/qwen3-8b-spark.yaml
+
+model:
+  repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+  served_name: deepseek-r1-qwen-7b
+  alignment: rlvr
+  engine: vllm
+
+serve:
+  model_name: deepseek-r1-qwen-7b
+  max_tokens: 1024
+  temperature: 0
+
+eval:
+  suite: categorize
+
+tags:
+  - phase2
+  - rlvr
+  - deepseek-r1-qwen-7b
+  - vllm
