@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shutil
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -16,6 +20,7 @@ STATES = ("queued", "running", "succeeded", "failed", "cancelled", "interrupted"
 ACTIVE_STATES = {"queued", "running"}
 PHASES = ("preparing", "training", "evaluating", "saving", "merging", "registering", "done")
 TRAIN_RESOURCE = "gpu"  # jobs.py exclusivity key: training, serving swaps and scoring never overlap
+_THREAD_LOCK = threading.RLock()  # flock is per open file; this keeps threads in one process in line too
 QUEUED_TTL_S = 300  # a queued run with no worker after this long is treated as dead
 MAX_POINTS = 600  # step lines returned to the UI; longer runs are thinned evenly
 
@@ -100,12 +105,24 @@ def _age_s(stamp: Any) -> float:
         return 0.0
 
 
+@contextmanager
+def _status_lock(path: Path) -> Iterator[None]:
+    """Serialize read-modify-write of status.json between the server and the worker process."""
+    with _THREAD_LOCK, path.with_name(".status.lock").open("a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
 def update_status(run_id: str, root: Path | None = None, **changes: Any) -> dict[str, Any]:
     path = run_path(run_id, root) / "status.json"
-    status = {**read_json(path), **changes}
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(status, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    with _status_lock(path):
+        status = {**read_json(path), **changes}
+        tmp = path.with_name(f".status.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(status, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
     return status
 
 

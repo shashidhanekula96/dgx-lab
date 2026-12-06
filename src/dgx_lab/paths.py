@@ -37,7 +37,9 @@ def assert_under(path: Path, *roots: Path) -> Path:
     resolved = os.path.realpath(path)
     for root in roots:
         base = os.path.realpath(root)
-        if resolved == base or resolved.startswith(base.rstrip(os.sep) + os.sep):
+        if resolved == base:
+            return Path(base)
+        if resolved.startswith(os.path.join(base, "")):
             return Path(resolved)
     raise ValueError(f"refusing path outside allowed roots: {resolved}")
 

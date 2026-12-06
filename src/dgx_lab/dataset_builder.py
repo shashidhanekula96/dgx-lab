@@ -85,11 +85,11 @@ def import_roots() -> list[Path]:
 
 
 def _file_path(source: str) -> Path:
-    path = Path(source.split(":", 1)[1]).expanduser()
-    if path.suffix.lower() not in {".jsonl", ".csv", ".parquet"}:
+    raw = os.path.expanduser(source.split(":", 1)[1])
+    if os.path.splitext(raw)[1].lower() not in {".jsonl", ".csv", ".parquet"}:
         raise ValueError("file sources must be .jsonl, .csv, or .parquet")
     try:
-        path = assert_under(path, *import_roots())
+        path = assert_under(Path(raw), *import_roots())
     except ValueError as exc:
         raise ValueError(
             f"file sources must be under the lab folder ({data_root()}) or this checkout; "

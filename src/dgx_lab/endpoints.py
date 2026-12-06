@@ -26,6 +26,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from dgx_lab.public_errors import public_message
+
 SWAP_ENGINES = frozenset({"vllm", "jev"})
 """Served by the lab's single loopback vLLM container: one model at a time."""
 ENDPOINT_ENGINES = frozenset({"ollama", "openai"})
@@ -216,7 +218,7 @@ def list_remote_models(base_url: str, token: str, *, timeout: float = 5.0) -> se
         response.raise_for_status()
         names = {str(item.get("id")) for item in response.json().get("data") or [] if isinstance(item, dict)}
     except ValueError as exc:
-        _MODELS_CACHE[key] = (now, None, str(exc))
+        _MODELS_CACHE[key] = (now, None, public_message(exc, "the endpoint gave an unexpected answer"))
         raise
     except httpx.HTTPError as exc:
         reason = f"{urlparse(base_url).netloc} is not reachable"
@@ -232,7 +234,7 @@ def readiness(card: dict[str, Any]) -> tuple[bool, str | None]:
         ep = resolve(card, default_base_url="", default_token="")
         names = list_remote_models(ep.base_url, ep.token)
     except ValueError as exc:
-        return False, str(exc)
+        return False, public_message(exc, "the endpoint is not usable")
     if names and ep.model not in names and not _ollama_tag_match(ep.model, names):
         if ep.engine == "ollama":
             return False, f"{ep.model} is not pulled into Ollama yet: download it from Models"
