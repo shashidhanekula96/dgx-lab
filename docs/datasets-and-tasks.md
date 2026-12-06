@@ -141,7 +141,7 @@ That command rewrites `train.jsonl`, `test.jsonl`, `gold.jsonl`, and `manifest.j
 
 Open **Datasets → Add dataset**:
 
-1. Enter a source: `hf:<org>/<name>` (with a config name if the set has several) or `file:/abs/path.jsonl|csv|parquet`.
+1. Enter a source: `hf:<org>/<name>` (with a config name if the set has several) or `file:/abs/path.jsonl|csv|parquet`. A `file:` source must sit under the lab folder (`~/dgx-lab`) or the repo; to read from other folders, list them in `DGX_LAB_IMPORT_DIRS` (separated by `:`).
 2. **Inspect.** It shows the columns, a few sample rows, and the available splits.
 3. Pick the task and map columns to `text`, `label`, `context`, `question`, `answer`. Closed-label tasks can map integer labels through `label_names`.
 4. Write the prompt template. `{labels}`, `{text}`, `{context}`, `{question}`, `{answer}` are filled per row, and the first sample row previews live.

@@ -45,6 +45,8 @@ installs; the UI runs from a clone (`./startup.sh` or `docker compose up`).
   model card adds it (JEV, which ships custom code, keeps it).
 - Expanded `SECURITY.md`: response targets, scope, security model, what run records contain, supply chain and an
   operator hardening checklist.
+- API requests can only read experiment configs under `configs/` and `file:` dataset sources under the lab
+  folder, the repo or `DGX_LAB_IMPORT_DIRS`. API responses carry short error messages, never stack traces.
 - `.gitattributes` (LF line endings, scripts stay runnable from Windows checkouts), `CODEOWNERS`, and `.gitignore`
   patterns for model weights.
 

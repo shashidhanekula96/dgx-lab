@@ -4,10 +4,14 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 from dgx_lab.paths import assert_under, load_config
+from dgx_lab.public_errors import public_message
+
+EXPERIMENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 
 def repo_root() -> Path:
@@ -34,7 +38,7 @@ def list_experiments(root: Path | None = None) -> list[dict[str, Any]]:
                 {
                     "id": path.stem,
                     "path": str(path),
-                    "error": str(exc),
+                    "error": public_message(exc, "could not read this experiment file"),
                 }
             )
             continue
@@ -76,6 +80,8 @@ def delete_experiment(
 
 
 def get_experiment(experiment_id: str, root: Path | None = None) -> dict[str, Any]:
+    if not EXPERIMENT_ID_RE.match(experiment_id):
+        raise FileNotFoundError(f"Unknown experiment: {experiment_id}")
     path = experiments_dir(root) / f"{experiment_id}.yaml"
     if not path.exists():
         # allow full stem match with hyphens already in id
@@ -84,6 +90,7 @@ def get_experiment(experiment_id: str, root: Path | None = None) -> dict[str, An
             path = matches[0]
         else:
             raise FileNotFoundError(f"Unknown experiment: {experiment_id}")
+    path = assert_under(path, experiments_dir(root))
     cfg = load_config(path)
     return {
         "id": path.stem,

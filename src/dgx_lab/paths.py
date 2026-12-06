@@ -33,14 +33,12 @@ def ensure_data_layout(root: Path | None = None) -> Path:
 
 
 def assert_under(path: Path, *roots: Path) -> Path:
-    """Resolve ``path`` and refuse anything outside the given roots."""
-    resolved = path.resolve()
+    """Resolve ``path`` (following symlinks) and refuse anything outside the given roots."""
+    resolved = os.path.realpath(path)
     for root in roots:
-        try:
-            resolved.relative_to(root.resolve())
-            return resolved
-        except ValueError:
-            continue
+        base = os.path.realpath(root)
+        if resolved == base or resolved.startswith(base.rstrip(os.sep) + os.sep):
+            return Path(resolved)
     raise ValueError(f"refusing path outside allowed roots: {resolved}")
 
 

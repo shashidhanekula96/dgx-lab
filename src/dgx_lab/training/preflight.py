@@ -16,6 +16,7 @@ from dgx_lab.catalog import dataset_by_id, list_models, model_by_id
 from dgx_lab.checks import prompt_key
 from dgx_lab.monitoring import gpu_snapshot
 from dgx_lab.paths import data_root, ensure_data_layout
+from dgx_lab.public_errors import public_message
 from dgx_lab.training import store
 from dgx_lab.training.baselines import baselines as simple_baselines
 from dgx_lab.training.config import TRAINER_TASKS, apply_preset, derived, trainer_for, validate_config
@@ -320,7 +321,7 @@ def preflight(raw_config: Any, root: Path | None = None) -> dict[str, Any]:
         try:
             config = validate_config(resolve_raw(raw, model), model)
         except ValueError as exc:
-            blockers.append(str(exc))
+            blockers.append(public_message(exc, "The training settings are not valid."))
     if config:
         stub = config["trainer"] == "stub"
         trainer = config["trainer"]
@@ -357,7 +358,7 @@ def preflight(raw_config: Any, root: Path | None = None) -> dict[str, Any]:
                 if dataset["task"] in CLOSED_TASKS:
                     baselines = simple_baselines(train, val)
             except (FileNotFoundError, ValueError) as exc:
-                blockers.append(str(exc))
+                blockers.append(public_message(exc, "The training data could not be prepared."))
             else:
                 if data["train_rows"] < 1:
                     blockers.append("The dataset has no training rows.")

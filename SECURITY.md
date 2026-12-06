@@ -68,6 +68,13 @@ Prompts leave the machine only for an `openai` card with `allow_remote: true`, o
 also sets `insecure_http: true`. Keys come only from the environment variable named in `endpoint.api_key_env`;
 an inline `api_key` on a card is refused, and keys never reach cards, run records, logs or API responses.
 
+### Files the API reads
+
+API requests can only make the lab read files in known places: experiment configs under `configs/`, and
+`file:` dataset sources under the lab folder, the repo, or folders you list in `DGX_LAB_IMPORT_DIRS`. Paths are
+resolved (symlinks included) before the check. API error messages are short sentences; stack traces stay in
+the server log and job logs.
+
 The command-line harness (`dgxlab run`, `check-endpoint`) applies these rules:
 
 | Target | Allowed scheme | Token |

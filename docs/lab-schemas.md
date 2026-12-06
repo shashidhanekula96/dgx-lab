@@ -43,7 +43,7 @@ source: hf:fancyzhx/ag_news  # shown in the UI
 local_dir: ag-news-large
 description: Four-way news topic.
 build:
-  source: hf:fancyzhx/ag_news        # or file:/abs/path.{jsonl,csv,parquet}
+  source: hf:fancyzhx/ag_news        # or file:/abs/path.{jsonl,csv,parquet} under ~/dgx-lab, the repo or $DGX_LAB_IMPORT_DIRS
   config: default                    # HF config name (hf: only)
   hf_splits: [train, test]           # pooled, then sampled (hf: only)
   sample: 12000                      # rows kept before splitting; omit to keep all

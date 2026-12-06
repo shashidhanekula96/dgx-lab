@@ -28,6 +28,26 @@ from dgx_lab.jobs import submit
 NAMES = ["World", "Sports", "Business", "Tech"]
 
 
+@pytest.fixture(autouse=True)
+def _allow_tmp_imports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(dataset_builder.IMPORT_DIRS_ENV, str(tmp_path))
+
+
+def test_file_sources_outside_import_folders_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _jsonl(tmp_path / "rows.jsonl", _rows(3))
+    monkeypatch.delenv(dataset_builder.IMPORT_DIRS_ENV)
+    with pytest.raises(ValueError, match="DGX_LAB_IMPORT_DIRS"):
+        inspect_source(f"file:{source}", limit=3)
+    escape = tmp_path / "lab" / ".." / "rows.jsonl"
+    monkeypatch.setenv(dataset_builder.IMPORT_DIRS_ENV, str(tmp_path / "lab"))
+    with pytest.raises(ValueError, match="DGX_LAB_IMPORT_DIRS"):
+        inspect_source(f"file:{escape}", limit=3)
+    monkeypatch.setenv(dataset_builder.IMPORT_DIRS_ENV, str(tmp_path))
+    assert inspect_source(f"file:{source}", limit=3)["rows"]
+
+
 def _rows(n: int = 100) -> list[dict[str, Any]]:
     return [{"body": f"story number {i} about {NAMES[i % 4]}", "cls": i % 4} for i in range(n)]
 

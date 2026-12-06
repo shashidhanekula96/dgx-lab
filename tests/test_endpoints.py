@@ -225,6 +225,19 @@ def test_probe_route(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert SECRET not in json.dumps(listed["remote"])
     assert listed["remote"]["needs_swap"] is False
 
+    def refused(url: str, **_: Any) -> httpx.Response:
+        return httpx.Response(404, text="model not found", request=httpx.Request("POST", url))
+
+    def down(url: str, **_: Any) -> httpx.Response:
+        raise httpx.ConnectError("[Errno 111] Connection refused")
+
+    monkeypatch.setattr(endpoints.httpx, "post", refused)
+    failed = client.post("/api/models/remote/probe").json()
+    assert failed["ok"] is False and failed["error"] == "chat request failed: HTTP 404 model not found"
+    monkeypatch.setattr(endpoints.httpx, "post", down)
+    failed = client.post("/api/models/remote/probe").json()
+    assert failed["ok"] is False and "could not connect" in failed["error"] and "Errno" not in failed["error"]
+
 
 def test_trusted_hosts_count_as_local_in_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="allow_remote"):

@@ -52,3 +52,32 @@ def test_ensure_data_layout(tmp_path: Path, monkeypatch):
     root = ensure_data_layout()
     for name in ("models", "datasets", "adapters", "evals", "records", "logs"):
         assert (root / name).is_dir()
+
+
+def test_assert_under_refuses_escapes_and_sibling_prefixes(tmp_path: Path):
+    import pytest
+
+    from dgx_lab.paths import assert_under
+
+    root = tmp_path / "configs"
+    (root / "sub").mkdir(parents=True)
+    assert assert_under(root / "sub" / "x.yaml", root) == (root / "sub" / "x.yaml").resolve()
+    assert assert_under(root, root) == root.resolve()
+    for bad in (root / ".." / "x.yaml", tmp_path / "configs-evil" / "x.yaml", Path("/etc/passwd")):
+        with pytest.raises(ValueError):
+            assert_under(bad, root)
+    link = root / "link"
+    link.symlink_to(tmp_path)
+    with pytest.raises(ValueError):
+        assert_under(link / "x.yaml", root)
+
+
+def test_public_message_keeps_plain_sentences_only():
+    from dgx_lab.public_errors import public_message
+
+    assert public_message(ValueError("model x is not pulled"), "fallback") == "model x is not pulled"
+    assert public_message(ValueError("Traceback (most recent call last): ..."), "fallback") == "fallback"
+    assert public_message(ValueError("line one\nline two"), "fallback") == "fallback"
+    assert public_message(ValueError("x" * 400), "fallback") == "fallback"
+    assert public_message(KeyError(3), "fallback") == "fallback"
+    assert public_message(ValueError(), "fallback") == "fallback"

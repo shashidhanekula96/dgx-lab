@@ -340,6 +340,7 @@ def probe(card: dict[str, Any]) -> dict[str, Any]:
         "max_tokens": 64,  # reasoning models spend a few tokens thinking first
         "temperature": 0,
     }
+    failed = {"ok": False, "base_url": ep.base_url, "model": ep.model, "models": names[:50]}
     try:
         response = httpx.post(
             f"{ep.base_url}/v1/chat/completions",
@@ -347,17 +348,20 @@ def probe(card: dict[str, Any]) -> dict[str, Any]:
             json=body,
             timeout=60.0,
         )
-        response.raise_for_status()
-        reply = str(response.json()["choices"][0]["message"].get("content") or "")
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        detail = getattr(getattr(exc, "response", None), "text", "") or str(exc)
+    except httpx.TimeoutException:
+        return {**failed, "error": "chat request failed: the endpoint did not answer within 60 s"}
+    except httpx.HTTPError:
         return {
-            "ok": False,
-            "base_url": ep.base_url,
-            "model": ep.model,
-            "models": names[:50],
-            "error": f"chat request failed: {detail[:300]}",
+            **failed,
+            "error": f"chat request failed: could not connect to {urlparse(ep.base_url).netloc}",
         }
+    if response.status_code >= 400:
+        body_text = " ".join(response.text.split())[:300]
+        return {**failed, "error": f"chat request failed: HTTP {response.status_code} {body_text}".rstrip()}
+    try:
+        reply = str(response.json()["choices"][0]["message"].get("content") or "")
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError):
+        return {**failed, "error": "chat request failed: the reply was not an OpenAI-style chat completion"}
     return {
         "ok": True,
         "base_url": ep.base_url,

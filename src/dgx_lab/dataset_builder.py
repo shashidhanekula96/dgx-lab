@@ -8,6 +8,7 @@ import csv
 import hashlib
 import itertools
 import json
+import os
 import re
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
@@ -23,7 +24,7 @@ from dgx_lab.catalog import datasets_config_dir
 from dgx_lab.checks import check_dataset, prompt_key
 from dgx_lab.corpus import CorpusSpec, assert_dataset_id, dataset_dir
 from dgx_lab.jobs import Job
-from dgx_lab.paths import data_root, ensure_data_layout, load_yaml
+from dgx_lab.paths import assert_under, data_root, ensure_data_layout, load_yaml
 
 TASKS = (
     "categorize",
@@ -72,10 +73,28 @@ def _hf_dataset(source: str) -> str:
     return name
 
 
+IMPORT_DIRS_ENV = "DGX_LAB_IMPORT_DIRS"
+
+
+def import_roots() -> list[Path]:
+    """Folders ``file:`` sources may read: the lab data root, this checkout, and ``$DGX_LAB_IMPORT_DIRS``."""
+    roots = [data_root(), Path(__file__).resolve().parents[2]]
+    extra = os.environ.get(IMPORT_DIRS_ENV, "")
+    roots += [Path(item).expanduser() for item in extra.split(os.pathsep) if item.strip()]
+    return roots
+
+
 def _file_path(source: str) -> Path:
     path = Path(source.split(":", 1)[1]).expanduser()
     if path.suffix.lower() not in {".jsonl", ".csv", ".parquet"}:
         raise ValueError("file sources must be .jsonl, .csv, or .parquet")
+    try:
+        path = assert_under(path, *import_roots())
+    except ValueError as exc:
+        raise ValueError(
+            f"file sources must be under the lab folder ({data_root()}) or this checkout; "
+            f"add other folders to {IMPORT_DIRS_ENV}"
+        ) from exc
     if not path.is_file():
         raise FileNotFoundError(f"Missing source file: {path}")
     return path

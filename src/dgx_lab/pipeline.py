@@ -48,6 +48,7 @@ from dgx_lab.monitoring import gpu_snapshot
 from dgx_lab.paths import data_root, ensure_data_layout
 from dgx_lab.ports import MODEL_BASE_URL
 from dgx_lab.prompts import get_prompt, prompt_sha, render
+from dgx_lab.public_errors import public_message
 from dgx_lab.scoring import aggregate_metrics, case_prompt, score_case, score_pair
 from dgx_lab.settings import (
     MAX_CONCURRENCY,
@@ -797,7 +798,7 @@ def model_readiness(
         try:
             served = _served_ids(base_url, token)
         except ValueError as exc:
-            endpoint_error = str(exc)
+            endpoint_error = public_message(exc, "the model server is not reachable")
     rows: list[dict[str, Any]] = []
     for model in list_models(lab_root=lab):
         engine = str(model.get("engine") or "")

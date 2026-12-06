@@ -146,7 +146,7 @@ export function AddDatasetPanel({ onSaved }: { onSaved: (id: string) => void }) 
       <div className="step">
         <h3>1. Source</h3>
         <div className="form-row">
-          <label className="field" title="hf:org/name, or file:/path/to/data.jsonl, .csv or .parquet">
+          <label className="field" title="hf:org/name, or file:/path/to/data.jsonl, .csv or .parquet (under ~/dgx-lab, the repo, or a folder in DGX_LAB_IMPORT_DIRS)">
             Source
             <input value={source} placeholder="hf:org/name" onChange={(event) => setSource(event.target.value)} />
           </label>
