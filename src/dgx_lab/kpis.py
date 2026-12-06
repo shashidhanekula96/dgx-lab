@@ -19,6 +19,7 @@ class GateResult:
     threshold: float | int | bool | None
     comparator: str
     detail: str
+    description: str = ""
 
 
 @dataclass
@@ -40,6 +41,7 @@ class KpiReport:
                     "threshold": g.threshold,
                     "comparator": g.comparator,
                     "detail": g.detail,
+                    "description": g.description,
                 }
                 for g in self.gates
             ],
@@ -94,6 +96,7 @@ def evaluate_kpis(metrics: dict[str, Any], kpi_config: dict[str, Any]) -> KpiRep
         if bound_key not in spec:
             continue
         threshold = float(spec[bound_key])
+        description = str(spec.get("description") or "")
         if name not in metrics:
             results.append(
                 GateResult(
@@ -103,6 +106,7 @@ def evaluate_kpis(metrics: dict[str, Any], kpi_config: dict[str, Any]) -> KpiRep
                     threshold=threshold,
                     comparator=op,
                     detail=f"metric {name!r} missing",
+                    description=description,
                 )
             )
             continue
@@ -116,6 +120,7 @@ def evaluate_kpis(metrics: dict[str, Any], kpi_config: dict[str, Any]) -> KpiRep
                 threshold=threshold,
                 comparator=op,
                 detail=f"{actual} {op} {threshold}",
+                description=description,
             )
         )
 
@@ -131,13 +136,24 @@ def evaluate_kpis(metrics: dict[str, Any], kpi_config: dict[str, Any]) -> KpiRep
             op = "<="
         else:
             continue
+        description = str(spec.get("description") or "")
         actual_v = metrics.get(name)
         if actual_v is None:
-            results.append(GateResult(name, False, None, threshold, op, f"metric {name!r} missing"))
+            results.append(
+                GateResult(name, False, None, threshold, op, f"metric {name!r} missing", description)
+            )
             continue
         actual = float(actual_v)
         results.append(
-            GateResult(name, _cmp(actual, threshold, op), actual, threshold, op, f"{actual} {op} {threshold}")
+            GateResult(
+                name,
+                _cmp(actual, threshold, op),
+                actual,
+                threshold,
+                op,
+                f"{actual} {op} {threshold}",
+                description,
+            )
         )
 
     return KpiReport(gates=results)

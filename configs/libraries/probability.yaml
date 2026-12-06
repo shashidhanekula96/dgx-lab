@@ -1,0 +1,29 @@
+id: probability
+name: Probability
+tasks:
+  - probability
+primary: one_minus_brier
+scorer_id: probability-v1
+description: Predicted probability in [0, 1]. Brier score and absolute error are computed from the case log.
+metrics:
+  - one_minus_brier
+  - brier
+  - mean_abs_error
+  - success_rate
+  - exact_match
+  - mean_f1
+  - format_validity_rate
+gates:
+  - one_minus_brier
+  - success_rate
+  - mean_f1
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  one_minus_brier: One minus the mean squared error between the predicted probability and the reference.
+  brier: Mean squared error of the predicted probability. Lower is closer to the reference.
+  mean_abs_error: Mean absolute error of the predicted probability.
+  success_rate: Fraction of cases whose absolute error is at most 0.10.
+  exact_match: Fraction of probabilities that match the reference at three decimal places.
+  mean_f1: One minus the mean absolute error, clipped at zero.
+  format_validity_rate: Fraction of predictions that parse as a probability from 0 to 1.

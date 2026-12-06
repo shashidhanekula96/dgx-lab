@@ -1,0 +1,19 @@
+.vision-page { display: grid; gap: 1rem; }
+.vision-page > header p { color: var(--muted); margin-top: .3rem; }
+.vision-page .card { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.vision-page .card h2, .vision-page .card h3, .vision-page .card p { margin: 0; }
+.vision-page .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.vision-page .field { display: grid; gap: .35rem; color: var(--muted); font-size: .86rem; }
+.vision-page input:not([type=checkbox]), .vision-page select, .vision-page textarea { width: 100%; padding: .55rem .65rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font: inherit; }
+.vision-page textarea { resize: vertical; }
+.vision-page .selection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; }
+.vision-page .selection-grid label { color: var(--text); }
+.vision-page .row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.vision-page .muted { color: var(--muted); font-size: .86rem; }
+.vision-page .experiment-list { display: grid; gap: .65rem; }
+.vision-page .experiment-row { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--line); border-radius: 8px; }
+.vision-page .experiment-row > div:first-child { display: grid; gap: .2rem; }
+.vision-page .experiment-row span { color: var(--muted); font-size: .83rem; }
+.vision-page .error { color: var(--danger, #c33); }
+.vision-page .warning { margin: 0; color: var(--warn, #a66a00); font-size: .86rem; }
+@media (max-width: 700px) { .vision-page .form-grid { grid-template-columns: 1fr; } }

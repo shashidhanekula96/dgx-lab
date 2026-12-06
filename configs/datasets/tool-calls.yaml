@@ -1,0 +1,13 @@
+id: tool-calls
+name: Tool calls
+task: toolcall
+phase: 2
+license: lab-authored
+source: generate:tool-calls
+local_dir: tool-calls
+rows_expected: 120
+description: 80/20/20 single function calls. Exact match is the name plus arguments. Generated locally.
+splits:
+  train: 80
+  test: 20
+  gold: 20

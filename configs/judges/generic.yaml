@@ -1,0 +1,16 @@
+id: generic
+kind: score
+description: Grades a candidate answer against a reference answer for correctness and completeness.
+prompt: |-
+  You are grading a candidate answer against a reference answer.
+  Task prompt:
+  {prompt}
+
+  Reference answer:
+  {reference}
+
+  Candidate answer:
+  {prediction}
+
+  Judge correctness and completeness relative to the reference.
+  Reply with only a JSON object: {{"score": <integer 1-5>, "reason": "<one short sentence>"}}. 5 is excellent and 1 is unusable.

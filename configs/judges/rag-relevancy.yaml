@@ -1,0 +1,14 @@
+id: rag-relevancy
+kind: score
+description: How directly and completely the answer addresses the question, regardless of whether it is true.
+prompt: |-
+  You are grading whether an answer addresses the question that was asked.
+  Question:
+  {question}
+
+  Answer:
+  {prediction}
+
+  Judge only relevance: does the answer respond to this exact question, completely and without padding or evasion?
+  Do not judge whether it is true.
+  Reply with only a JSON object: {{"score": <integer 1-5>, "reason": "<one short sentence>"}}. 5 is excellent and 1 is unusable.

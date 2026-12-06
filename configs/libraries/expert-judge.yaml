@@ -1,0 +1,25 @@
+id: expert-judge
+name: Expertise (judged)
+default: false
+tasks:
+  - expert
+primary: judge_score_mean
+scorer_id: expert-judge-v1
+judge_mode: score
+judge_rubric: expert
+slice_by: domain
+description: A judge model, framed as a domain expert, grades free-form answers 1-5 against the reference. Opt-in. Needs a judge model.
+metrics:
+  - judge_score_mean
+  - judge_pass_rate
+  - judge_format_rate
+  - mean_f1
+gates:
+  - judge_score_mean
+  - judge_pass_rate
+  - mean_latency_ms
+definitions:
+  judge_score_mean: Mean expert-judge score, each 1-5 verdict mapped to 0..1. Unreadable replies count as 0.
+  judge_pass_rate: Fraction of answers the judge scored 4 or 5.
+  judge_format_rate: Fraction of judge replies that held a readable verdict.
+  mean_f1: Token F1 against the reference, kept as a judge-free check.

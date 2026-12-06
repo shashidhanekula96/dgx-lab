@@ -1,0 +1,4 @@
+id: categorize-terse
+task: categorize
+system: "You are a precise classifier. Reply with exactly one label from the list you are given and nothing else: no explanation, no punctuation."
+user: "{input}\n\nAnswer with the label only."

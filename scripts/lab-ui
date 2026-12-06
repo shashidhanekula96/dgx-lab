@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Start the Vite UI on DGX_LAB_UI_PORT (default 5173); proxy /api to DGX_LAB_API_PORT.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${HOME}/.local/node/bin:${PATH}"
+cd "${ROOT}/web"
+if [[ ! -d node_modules ]]; then
+  npm install
+fi
+exec npm run dev -- --host 127.0.0.1 --port "${DGX_LAB_UI_PORT:-5173}" --strictPort

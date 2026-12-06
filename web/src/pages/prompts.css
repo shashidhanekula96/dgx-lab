@@ -1,0 +1,62 @@
+/* Prompts tab: template list and editor, playground. Shared tokens come from index.css. */
+.prompts-page { display: grid; gap: 1.6rem; }
+.prompts-page .prompts-section { display: grid; gap: 0.75rem; }
+.prompts-page .prompts-section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.prompts-page .prompts-section-head h2 { margin: 0; font-size: 1.1rem; }
+.prompts-page .prompts-first-line { display: block; max-width: 34rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
+.prompts-page .prompts-row-actions { display: flex; justify-content: flex-end; gap: 0.4rem; }
+
+.prompt-editor { display: grid; gap: 0.8rem; }
+.prompt-editor .prompt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.prompt-editor .prompt-chip {
+  padding: 0.12rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.prompt-editor .prompt-chip:hover { border-color: var(--accent); }
+.prompt-editor .prompt-editor-actions { display: flex; gap: 0.6rem; }
+.prompt-editor .prompt-preview { display: grid; gap: 0.6rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+.prompt-editor .prompt-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.prompt-editor .prompt-preview-head h3 { margin: 0 auto 0 0; font-size: 0.95rem; }
+.prompt-editor .prompt-preview-head select {
+  max-width: 12rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+}
+.prompt-editor .prompt-preview p { margin: 0; font-size: 0.82rem; }
+
+.prompts-page .prompt-messages, .prompt-editor .prompt-messages { display: grid; gap: 0.45rem; }
+.prompts-page .prompt-message, .prompt-editor .prompt-message { padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; }
+.prompts-page .prompt-message.system, .prompt-editor .prompt-message.system { background: rgba(142, 183, 214, 0.06); }
+.prompts-page .prompt-role, .prompt-editor .prompt-role { display: block; margin-bottom: 0.2rem; color: var(--faint); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.prompts-page .prompt-message pre, .prompt-editor .prompt-message pre { color: var(--text); max-height: 14rem; overflow: auto; }
+
+.prompts-page .playground-form { display: grid; gap: 0.85rem; padding: 0.9rem; }
+.prompts-page .playground-row-nav { display: flex; align-items: end; gap: 0.4rem; }
+.prompts-page .playground-row-nav label.field { width: 6.5rem; }
+.prompts-page .playground-row-nav .btn { min-height: 2.4rem; }
+.prompts-page .playground-form .generation-settings { margin-top: 0; }
+.prompts-page .playground-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.prompts-page .playground-actions .btn { min-height: 2.4rem; display: inline-flex; align-items: center; }
+.prompts-page .playground-result { display: grid; gap: 0.6rem; padding: 0.9rem; }
+.prompts-page .playground-result h3, .prompts-page .playground-history h3 { margin: 0.3rem 0 0; font-size: 0.9rem; }
+.prompts-page .playground-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; font-size: 0.85rem; }
+.prompts-page .playground-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0; font-size: 0.88rem; }
+.prompts-page .playground-facts dt { color: var(--muted); }
+.prompts-page .playground-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.prompts-page .playground-raw { max-height: 14rem; overflow: auto; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; }
+.prompts-page .playground-history { display: grid; gap: 0.5rem; }
+.prompts-page table.playground-table { width: 100%; display: table; border-collapse: collapse; font-size: 0.84rem; }
+.prompts-page table.playground-table th { text-align: left; padding: 0.4rem 0.6rem; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); }
+.prompts-page table.playground-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.prompts-page table.playground-table tbody tr { cursor: pointer; }
+.prompts-page table.playground-table tbody tr:hover td { background: rgba(198, 245, 78, 0.04); }
+.prompts-page table.playground-table .playground-pred { max-width: 18rem; overflow-wrap: anywhere; }

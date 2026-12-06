@@ -1,0 +1,13 @@
+id: rlcd-sentiment-large
+name: RLCD sentiment large (5 labels)
+task: categorize
+phase: 2
+license: lab-authored
+source: generate:rlcd-sentiment-large
+local_dir: rlcd-sentiment-large
+rows_expected: 1000
+description: 800/100/100 five-way support tone for JEV and Laya. Fits the 16-option cap. Generated locally, no download.
+splits:
+  train: 800
+  test: 100
+  gold: 100

@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Start the lab control plane on Linux or macOS (loopback only). Does not start vLLM or Ollama.
+# On hosts with the Laya extra it also materializes the JEV/Laya 800/100/100 score sets.
+#
+#   ./startup.sh
+#   START_UI=1 ./scripts/lab-start
+#   BUILD_PUBLIC=1 ./scripts/lab-start
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${HOME}/.local/node/bin:/usr/local/bin:/usr/bin:${PATH}"
+export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+HOST="${HOST:-127.0.0.1}"
+PORT="${DGX_LAB_API_PORT:-${PORT:-8080}}"
+export DGX_LAB_API_PORT="${PORT}"
+export DGX_LAB_UI_PORT="${DGX_LAB_UI_PORT:-5173}"
+DGX_LAB_ROOT="${DGX_LAB_ROOT:-${HOME}/dgx-lab}"
+START_UI="${START_UI:-0}"
+BUILD_PUBLIC="${BUILD_PUBLIC:-0}"
+
+info() { echo "==> $*"; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+# A previous invocation may have left the API or Vite running. Stop anything
+# bound to the ports this invocation will use before doing startup work.
+stop_port() {
+  local port="$1" label="$2"
+  if command -v fuser >/dev/null 2>&1 && fuser -s "${port}/tcp" 2>/dev/null; then
+    info "Stopping existing ${label} on port ${port}"
+    fuser -k "${port}/tcp" >/dev/null 2>&1 || true
+    for _ in {1..50}; do
+      fuser -s "${port}/tcp" 2>/dev/null || return 0
+      sleep 0.1
+    done
+    die "${label} on port ${port} did not stop"
+  fi
+}
+
+case "$(uname -s)" in
+  Linux|Darwin) ;;
+  *) die "lab-start runs on Linux or macOS. On Windows use startup.bat → WSL, or run this inside WSL." ;;
+esac
+
+if [[ "${HOST}" != "127.0.0.1" && "${HOST}" != "localhost" && "${HOST}" != "::1" ]]; then
+  die "refusing non-loopback host ${HOST}"
+fi
+
+stop_port "${PORT}" "DGX Lab API"
+if [[ "${START_UI}" == "1" ]]; then
+  stop_port "${DGX_LAB_UI_PORT}" "DGX Lab UI"
+fi
+
+command -v uv >/dev/null 2>&1 || die "uv not found (expected ~/.local/bin/uv). Install: curl -LsSf https://astral.sh/uv/install.sh | sh"
+command -v python3 >/dev/null 2>&1 || die "python3 not found"
+
+cd "${ROOT}"
+info "Host: $( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-}") || true)$(uname -s) · $(uname -m)"
+./scripts/phase1 init
+
+info "Materializing catalog datasets"
+uv run --quiet python - <<'PY'
+from dgx_lab.catalog import list_datasets
+from dgx_lab.paths import data_root
+rows = list_datasets(lab_root=data_root(), materialize=True)
+want = ("rlcd-choice-large", "rlcd-noul-large", "rlcd-sentiment-large")
+for item in rows:
+    if item["id"] in want:
+        splits = item.get("splits") or {}
+        print(f"{item['id']}: gold {splits.get('gold', 0)} · test {splits.get('test', 0)} · train {splits.get('train', 0)}")
+PY
+
+if [[ "${BUILD_PUBLIC}" == "1" ]]; then
+  info "BUILD_PUBLIC=1: fetching AG News / SAMSum / SQuAD / Banking77 fixtures"
+  ./scripts/build-datasets
+fi
+
+if [[ -z "${DGX_LAB_API_TOKEN:-}" && -f "${DGX_LAB_ROOT}/.api_token" ]]; then
+  export DGX_LAB_API_TOKEN
+  DGX_LAB_API_TOKEN="$(cat "${DGX_LAB_ROOT}/.api_token")"
+  export DGX_LAB_API_TOKEN
+fi
+
+# Prefer a built UI on the API port so one process is enough for Playwright / browse tests.
+if [[ ! -d "${ROOT}/web/dist" ]]; then
+  if command -v npm >/dev/null 2>&1; then
+    info "Building web UI into web/dist (served by API on :${PORT})"
+    (cd "${ROOT}/web" && npm install && npm run build)
+  else
+    info "web/dist missing and npm not on PATH; API will run without the React shell"
+  fi
+fi
+
+echo
+echo "Open http://${HOST}:${PORT} and follow Get started on the Overview page."
+echo "Local vLLM endpoint: ${DGX_LAB_MODEL_BASE_URL:-http://127.0.0.1:${DGX_LAB_MODEL_PORT:-8000}} · Ollama: ${OLLAMA_HOST:-127.0.0.1:11434}"
+echo "What this machine can run: uv run dgxlab doctor"
+echo "Optional: BUILD_PUBLIC=1 (fetch public task sets) · START_UI=1 (Vite dev UI) · DGX_LAB_EXTRAS=\"decision train\""
+echo
+
+if [[ "${START_UI}" == "1" ]]; then
+  command -v npm >/dev/null 2>&1 || die "START_UI=1 needs npm (Node.js)"
+  info "Starting Vite UI on 127.0.0.1:${DGX_LAB_UI_PORT} (API proxy → :${DGX_LAB_API_PORT})"
+  (cd "${ROOT}" && ./scripts/lab-ui) &
+fi
+
+exec "${ROOT}/scripts/lab-server"

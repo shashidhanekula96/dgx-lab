@@ -1,4 +1,4 @@
-# Phase 1 KPI gates — local metrics only (no remote telemetry).
+# KPI targets for the older `dgxlab run` smoke suite — local metrics only (no remote telemetry).
 version: 1
 gates:
   success_rate:

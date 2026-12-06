@@ -1,0 +1,27 @@
+extends: base.yaml
+
+name: lora-summarize
+description: Phase 3 — LoRA on Qwen3-8B using the lab summarization set. Spec only until serve is locked.
+
+model:
+  repo: Qwen/Qwen3-8B
+  served_name: qwen3-8b
+  adapter: qwen3-8b-summarize
+
+train:
+  method: lora
+  dataset: lab-summarize
+  rank: 16
+  alpha: 32
+  epochs: 1
+  learning_rate: 0.0002
+  max_seq_len: 2048
+
+eval:
+  golden: evals/tasks/summarize.jsonl
+  suite: summarize
+
+tags:
+  - phase3
+  - lora
+  - summarize

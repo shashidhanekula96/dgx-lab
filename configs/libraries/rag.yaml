@@ -1,0 +1,33 @@
+id: rag
+name: Grounded answer (RAG)
+tasks:
+  - rag
+primary: faithfulness
+scorer_id: rag-v1
+judge_mode: rag
+slice_by: question_type
+description: RAGAS-style scores from a judge model. The answer is checked claim by claim against the retrieved contexts, and the contexts are checked against the reference answer. Needs a judge model.
+metrics:
+  - faithfulness
+  - answer_relevancy
+  - context_precision
+  - context_recall
+  - answer_correctness
+  - judge_pass_rate
+  - judge_format_rate
+  - mean_f1
+gates:
+  - faithfulness
+  - answer_relevancy
+  - answer_correctness
+  - judge_format_rate
+  - mean_latency_ms
+definitions:
+  faithfulness: Claims in the answer that the contexts support, over all claims in the answer.
+  answer_relevancy: How directly and completely the answer addresses the question, judged 1-5 and mapped to 0..1.
+  context_precision: Whether the useful contexts were ranked first; mean precision at each useful context's rank.
+  context_recall: Statements of the reference answer that the contexts support, over all its statements.
+  answer_correctness: F1 of facts in the answer matched against the reference answer.
+  judge_pass_rate: Fraction of answers with faithfulness of at least 0.8 and relevancy of at least 0.75.
+  judge_format_rate: Fraction of cases where every judge reply could be read.
+  mean_f1: Token overlap with the reference answer, kept as a judge-free check.

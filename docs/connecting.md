@@ -4,7 +4,13 @@ dgx-lab talks to any server that implements the OpenAI-compatible
 `POST /v1/chat/completions` API. `GET /v1/models` is optional but powers
 `dgxlab check-endpoint`.
 
-The workflow is the same for every backend:
+**In the lab UI**, add the same servers on **Models → Add model**: *Ollama* for a local Ollama, or
+*OpenAI-compatible endpoint* for everything else (base URL, model name, and the name of the environment variable
+that holds the key). **Test connection** checks the URL, the key and the model. A server that is not on this
+machine needs **allow remote** on the card and https. The recipes below still tell you which base URL and model
+name to enter.
+
+**From the command line**, the workflow is the same for every backend:
 
 ```bash
 dgxlab init-config -o my-exp.yaml          # 1. starter config

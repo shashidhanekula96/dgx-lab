@@ -1,0 +1,17 @@
+id: ollama-qwen3-8b
+name: Qwen3 8B (Ollama)
+repo: Qwen/Qwen3-8B
+family: qwen
+modality: text
+role: serve
+params_b: 8.2
+alignment: hybrid
+engine: ollama
+reasoning: true
+served_name: qwen3:8b
+license: apache-2.0
+notes: >
+  Same model as qwen3-8b, run by Ollama (quantized GGUF, ~5 GB). No Docker or vLLM needed; works on
+  Linux, macOS and CPU-only machines. Download pulls it into Ollama.
+endpoint:
+  model: qwen3:8b

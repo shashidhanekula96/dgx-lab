@@ -1,0 +1,13 @@
+id: rlcd-choice-large
+name: RLCD choice large (4 labels)
+task: categorize
+phase: 2
+license: lab-authored
+source: generate:rlcd-choice-large
+local_dir: rlcd-choice-large
+rows_expected: 1000
+description: 800/100/100 four-way news labels for JEV and Laya. Stays under the 16-option cap. Generated locally, no download.
+splits:
+  train: 800
+  test: 100
+  gold: 100

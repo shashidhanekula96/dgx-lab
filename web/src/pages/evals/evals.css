@@ -1,0 +1,91 @@
+/* Evals hub, new-suite wizard, suite results. Scoped to .evals-page; colours come from the index.css tokens. */
+.evals-page { display: grid; gap: 1rem; min-width: 0; }
+.evals-page .back-link { font-size: 0.8rem; color: var(--muted); }
+.evals-page .page-head p { margin: 0.3rem 0 0; max-width: 70ch; }
+
+/* Kind cards */
+.evals-page .evals-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; }
+.evals-page .evals-kind { display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 0.5rem; padding: 1rem; min-width: 0; }
+.evals-page .evals-kind header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.evals-page .evals-kind h2 { margin: 0; font-size: 1.02rem; }
+.evals-page .evals-kind p { margin: 0; font-size: 0.88rem; }
+.evals-page .evals-kind-metrics { font-size: 0.8rem; }
+.evals-page .evals-kind-last { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evals-page .evals-kind-last a { color: var(--info); }
+.evals-page .evals-kind footer { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.evals-page .evals-models { color: var(--muted); font-size: 0.85rem; }
+
+/* Wizard */
+.evals-page .evals-stepper { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0.2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.evals-page .evals-stepper li { flex: 1 1 6rem; }
+.evals-page .evals-stepper button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 0.88rem; cursor: pointer; }
+.evals-page .evals-stepper b,
+.evals-page .evals-phases b { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 0.72rem; font-weight: 600; }
+.evals-page .evals-stepper button.on { background: rgba(198, 245, 78, 0.12); color: var(--text); }
+.evals-page .evals-stepper button.on b { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.evals-page .evals-stepper button.done b { border-color: var(--ok); color: var(--ok); }
+.evals-page .evals-stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
+.evals-page .evals-card { display: grid; gap: 0.9rem; padding: 1rem; min-width: 0; }
+.evals-page .evals-card h2 { margin: 0; font-size: 1rem; }
+.evals-page .evals-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.6rem; }
+.evals-page .evals-choice { position: relative; display: grid; gap: 0.3rem; align-content: start; padding: 0.75rem 0.85rem 0.75rem 2.2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; min-width: 0; }
+.evals-page .evals-choice input { position: absolute; left: 0.8rem; top: 0.95rem; accent-color: var(--accent); }
+.evals-page .evals-choice.on { border-color: var(--accent); background: rgba(198, 245, 78, 0.06); }
+.evals-page .evals-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.evals-page .evals-choice strong { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.92rem; }
+.evals-page .evals-choice span { font-size: 0.84rem; color: var(--text); }
+.evals-page .evals-choice small { font-size: 0.78rem; }
+.evals-page .evals-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.evals-page .evals-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
+.evals-page .evals-fields > label,
+.evals-page .evals-field { display: grid; gap: 0.35rem; font-size: 0.84rem; color: var(--muted); align-content: start; }
+.evals-page .evals-fields input,
+.evals-page .evals-fields select { width: 100%; min-width: 0; padding: 0.5rem 0.6rem; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; color: var(--text); }
+.evals-page .evals-warn { color: var(--warn); }
+.evals-page .evals-kv { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+.evals-page .evals-kv th { text-align: left; color: var(--muted); font-weight: 500; padding: 0.4rem 1rem 0.4rem 0; width: 8rem; vertical-align: top; }
+.evals-page .evals-kv td { padding: 0.4rem 0; overflow-wrap: anywhere; }
+.evals-page .evals-kv tr + tr { border-top: 1px solid var(--line); }
+.evals-page .evals-nav { display: flex; justify-content: space-between; gap: 0.5rem; }
+
+/* Suite progress */
+.evals-page .evals-phases { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+.evals-page .evals-phases li { display: flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.85rem; }
+.evals-page .evals-phases li.on { border-color: var(--accent); color: var(--text); }
+.evals-page .evals-phases li.on b { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.evals-page .evals-phases li.done b { border-color: var(--ok); color: var(--ok); }
+.evals-page .evals-activity { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--muted); font-size: 0.86rem; }
+.evals-page .evals-activity i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); animation: evals-pulse 1.4s ease-in-out infinite; }
+@keyframes evals-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .evals-page .evals-activity i { animation: none; } }
+
+/* Results matrix */
+.evals-page .evals-matrix,
+.evals-page .evals-heat { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.evals-page .evals-matrix th,
+.evals-page .evals-matrix td,
+.evals-page .evals-heat th,
+.evals-page .evals-heat td { padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.evals-page .evals-matrix thead th,
+.evals-page .evals-heat thead th { color: var(--muted); font-weight: 500; font-size: 0.8rem; white-space: nowrap; }
+.evals-page .evals-matrix tbody th,
+.evals-page .evals-heat tbody th { font-weight: 600; white-space: nowrap; }
+.evals-page .evals-score { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 0.4rem; row-gap: 0.25rem; min-width: 5.5rem; }
+.evals-page .evals-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--bg-2); overflow: hidden; }
+.evals-page .evals-bar i { display: block; height: 100%; background: var(--line-strong); }
+.evals-page .evals-score.best .evals-bar i { background: var(--accent); }
+.evals-page .evals-best { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+.evals-page .evals-cell-error { display: block; margin-top: 0.25rem; max-width: 26rem; color: var(--fail); font-size: 0.76rem; overflow-wrap: anywhere; }
+.evals-page .evals-row-actions { white-space: nowrap; }
+.evals-page .evals-row-actions a { color: var(--info); margin-left: 0.5rem; }
+.evals-page .evals-footnote { font-size: 0.8rem; margin: 0.5rem 0 0; }
+
+/* Breakdown heat table: the number is always printed; the tint only reinforces it. */
+.evals-page .evals-heat td { font-family: var(--mono); background: color-mix(in srgb, var(--accent) calc(var(--heat, 0) * 28%), transparent); }
+.evals-page .evals-heat td.empty { color: var(--faint); background: none; }
+
+@media (max-width: 700px) {
+  .evals-page .evals-kinds,
+  .evals-page .evals-choices,
+  .evals-page .evals-fields { grid-template-columns: 1fr; }
+}

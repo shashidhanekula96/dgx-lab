@@ -1,0 +1,18 @@
+id: laya-snake
+name: Laya Snake
+repo: convaiinnovations/laya
+family: laya
+modality: text
+role: serve
+phase: 2
+local_dir: laya-snake
+dtype: float16
+params_b: 0.42
+alignment: rlcd
+engine: laya
+license: apache-2.0
+tasks:
+  - decide
+play:
+  observation_format: screen
+notes: Laya fine-tuned on the ASCII Snake screen. Keep its trained input format; fit the structured variant with scripts/fit-snake --observation-format structured.

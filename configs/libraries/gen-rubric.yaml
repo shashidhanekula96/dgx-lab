@@ -1,0 +1,33 @@
+id: gen-rubric
+name: Generation rubric
+tasks:
+  - generate
+primary: rubric_mean
+scorer_id: gen-rubric-v1
+judge_mode: criteria
+pairwise: true
+criteria:
+  - helpfulness
+  - accuracy
+  - coherence
+  - instruction following
+description: A judge model scores each response 1-5 on named criteria, then compares it with the reference response in both orders. Rows can carry their own criteria and instruction checks. Needs a judge model.
+metrics:
+  - rubric_mean
+  - win_rate
+  - checks_pass_rate
+  - judge_pass_rate
+  - judge_format_rate
+  - mean_f1
+gates:
+  - rubric_mean
+  - win_rate
+  - judge_format_rate
+  - mean_latency_ms
+definitions:
+  rubric_mean: Mean criterion score, each 1-5 mapped to 0..1 as (score-1)/4.
+  win_rate: Points against the reference response (win 1, tie 0.5), averaged over both presentation orders.
+  checks_pass_rate: On rows with instruction checks, the fraction where every check held.
+  judge_pass_rate: Fraction of responses whose mean criterion score is at least 4 of 5.
+  judge_format_rate: Fraction of cases where the judge scored every criterion.
+  mean_f1: Token overlap with the reference response, kept as a judge-free check.

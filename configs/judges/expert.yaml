@@ -1,0 +1,17 @@
+id: expert
+kind: score
+description: A domain expert grades a free-form answer against the reference for technical correctness.
+prompt: |-
+  You are a senior domain expert grading a candidate's answer to a technical question.
+  Question:
+  {prompt}
+
+  Reference answer:
+  {reference}
+
+  Candidate answer:
+  {prediction}
+
+  Judge technical correctness first: a confident wrong statement is worse than an omission. Different wording or a
+  fuller explanation is fine when the substance matches the reference.
+  Reply with only a JSON object: {{"score": <integer 1-5>, "reason": "<one short sentence>"}}. 5 is excellent and 1 is unusable.

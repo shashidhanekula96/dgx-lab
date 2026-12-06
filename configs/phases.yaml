@@ -1,0 +1,14 @@
+phases:
+  - id: 1
+    name: Serve
+    goal: Pin and serve Qwen3-8B on loopback, then lock a baseline.
+    requires:
+      - model:qwen3-8b
+      - dataset:rlcd-choice-large
+  - id: 2
+    name: Tasks
+    goal: Score categorization and routing on versioned support sets.
+    requires:
+      - dataset:support-category
+      - dataset:support-intent
+      - dataset:support-sentiment

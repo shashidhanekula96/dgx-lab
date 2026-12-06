@@ -1,0 +1,49 @@
+id: episode
+name: Episode
+tasks:
+  - decide
+primary: success_rate
+scorer_id: episode-v1
+description: One life of Courier or Snake. Success is two goals or two foods inside the step budget. Return is the sum of step rewards.
+metrics:
+  - success_rate
+  - mean_return
+  - crash_rate
+  - invalid_action_rate
+  - legal_action_rate
+  - mean_steps
+  - mean_survival_steps
+  - mean_levels_cleared
+  - mean_score
+  - mean_decision_latency_ms
+  - p50_decision_latency_ms
+  - p95_decision_latency_ms
+  - mean_time_to_first_action_ms
+  - mean_steps_per_second
+  - exact_match
+  - mean_f1
+  - format_validity_rate
+gates:
+  - success_rate
+  - mean_return
+  - invalid_action_rate
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  success_rate: Fraction of lives that cleared the campaign target. Courier reaches 2 goals. Snake eats 2 foods. A crash or a missed step budget fails.
+  mean_return: Mean episodic return. A legal courier step costs 0.05 and each goal adds 1. Snake steps cost 0.02, each food adds 1, and a crash subtracts 1. Same idea as Arcade Learning Environment episode return.
+  crash_rate: Fraction of lives that ended in a crash. ALE and Procgen report this as a termination type.
+  invalid_action_rate: Mean fraction of actions that were illegal. A courier bump stays put. A Snake neck reversal keeps the previous heading.
+  legal_action_rate: One minus invalid_action_rate. BALROG and NetHack-style agent evals report the share of legal moves.
+  mean_steps: Mean number of actions taken before the life stopped.
+  mean_survival_steps: Mean actions until a crash or a missed step budget, as in the Arcade Learning Environment.
+  mean_levels_cleared: Mean levels cleared. Snake counts one level per two foods. Courier counts one level per goal.
+  mean_score: Mean foods eaten or goals reached.
+  mean_decision_latency_ms: Mean time for one action. This is separate from the episode-total mean_latency_ms.
+  p50_decision_latency_ms: Median per-action decision time. Serving evals report p50 alongside p95.
+  p95_decision_latency_ms: 95th percentile of per-action decision time.
+  mean_time_to_first_action_ms: Mean latency of the first action. Analogous to time-to-first-token on a chat server.
+  mean_steps_per_second: Mean actions per second of wall time for the life. Agent throughput.
+  exact_match: Fraction of traces that match the stored optimal trace.
+  mean_f1: 1 when the episode succeeded and 0 otherwise.
+  format_validity_rate: Fraction of episodes whose every action word was north, south, east, or west.

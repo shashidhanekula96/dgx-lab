@@ -1,0 +1,13 @@
+id: tool-calls-v2
+name: Tool use
+task: toolcall
+phase: 2
+license: lab-authored
+source: generate:tool-calls-v2
+local_dir: tool-calls-v2
+rows_expected: 140
+description: Function calling with JSON-schema tools in four kinds of request, simple, choose among several, parallel calls, and none-fits, scored call by call. Generated locally.
+splits:
+  train: 80
+  test: 20
+  gold: 40

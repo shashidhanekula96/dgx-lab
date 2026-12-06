@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Start DGX Lab API (+ built UI if web/dist exists) on 127.0.0.1 only.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+HOST="${HOST:-127.0.0.1}"
+PORT="${DGX_LAB_API_PORT:-${PORT:-8080}}"
+
+if [[ "${HOST}" != "127.0.0.1" && "${HOST}" != "localhost" && "${HOST}" != "::1" ]]; then
+  echo "ERROR: refusing non-loopback host ${HOST}" >&2
+  exit 1
+fi
+
+cd "${ROOT}"
+# Python extras to install. Default: Laya decision models only where an NVIDIA GPU exists.
+# Override, e.g. DGX_LAB_EXTRAS="decision train" or DGX_LAB_EXTRAS="" for the lightest install.
+if [[ -z "${DGX_LAB_EXTRAS+x}" ]]; then
+  if command -v nvidia-smi >/dev/null 2>&1; then DGX_LAB_EXTRAS="decision"; else DGX_LAB_EXTRAS=""; fi
+fi
+EXTRA_ARGS=()
+for extra in ${DGX_LAB_EXTRAS}; do EXTRA_ARGS+=(--extra "${extra}"); done
+uv sync --group dev ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} --inexact
+exec uv run dgxlab-server --host "${HOST}" --port "${PORT}" "$@"

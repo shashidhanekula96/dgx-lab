@@ -1,0 +1,23 @@
+id: span
+name: Span
+tasks:
+  - extract
+primary: mean_f1
+scorer_id: span-v1
+description: Exact match, or the reference contained in the prediction, plus token F1 when the span is missed.
+metrics:
+  - exact_match
+  - mean_f1
+  - success_rate
+  - format_validity_rate
+gates:
+  - success_rate
+  - exact_match
+  - mean_f1
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  exact_match: Fraction of cases where the reference equals the prediction or is contained in it.
+  mean_f1: Mean token F1. Exact or contained spans score 1.
+  success_rate: Fraction of cases with an exact or contained span.
+  format_validity_rate: Fraction of predictions that are non-empty after normalization.

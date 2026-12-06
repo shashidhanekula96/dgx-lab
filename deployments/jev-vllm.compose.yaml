@@ -1,0 +1,58 @@
+# JEV System 1 + System 2 on one loopback vLLM. LoRA module jev-decision is the decision head.
+# Set VLLM_IMAGE to a digest pin and DGX_LAB_API_TOKEN before `docker compose up`.
+
+services:
+  vllm:
+    image: ${VLLM_IMAGE}
+    platform: ${VLLM_PLATFORM:-linux/arm64}
+    container_name: dgx-lab-vllm
+    ipc: host
+    restart: "no"
+    ports:
+      - "127.0.0.1:${SERVE_PORT:-8000}:8000"
+    environment:
+      HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN:-}
+      VLLM_API_KEY: ${DGX_LAB_API_TOKEN}
+    volumes:
+      - ${MODEL_DIR:-${HOME}/dgx-lab/models/jev-9b}:/models/weights:ro
+      - ${DGX_LAB_ROOT:-${HOME}/dgx-lab}/logs/vllm:/var/log/vllm
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command:
+      - /models/weights
+      - --served-model-name
+      - ${SERVED_CHAT_NAME:-autotrust/JEV-9B}
+      - --enable-lora
+      - --max-lora-rank
+      - "32"
+      - --lora-modules
+      - jev-decision=/models/weights/adapter_vllm
+      - --logprobs-mode
+      - processed_logprobs
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${GPU_MEMORY_UTILIZATION:-0.75}
+      - --max-model-len
+      - ${MAX_MODEL_LEN:-4096}
+      # JEV ships custom model code; the API key comes from VLLM_API_KEY, not argv.
+      - --trust-remote-code
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "curl -fsS -H \"Authorization: Bearer $$VLLM_API_KEY\" http://127.0.0.1:8000/v1/models || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 180s

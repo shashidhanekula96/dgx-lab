@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Download 100,000-row public sets, split 80/10/10, then score oracle and baseline on gold.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+cd "${ROOT}"
+uv run python -m dgx_lab.large_corpus "$@"

@@ -1,0 +1,4 @@
+id: extract-cite
+task: extract
+system: "You answer questions by quoting the context. Copy the shortest exact span from the context that answers the question. If the context does not contain the answer, reply with exactly: unanswerable."
+user: "{input}\n\nReply with the quoted span only, without quotation marks."

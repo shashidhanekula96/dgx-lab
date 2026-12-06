@@ -1,0 +1,57 @@
+# Task-suite gates. Oracle runs should pass. A majority-label baseline often fails.
+version: 1
+gates:
+  success_rate:
+    min: 0.5
+    description: Fraction of gold cases that meet the task rule
+  exact_match:
+    min: 0.35
+    description: Exact or contained reference match
+  mean_f1:
+    min: 0.35
+    description: Token F1 for generation, 1/0 for labels
+  format_validity_rate:
+    min: 0.9
+    description: Non-empty prediction
+  mean_latency_ms:
+    max: 30000
+    description: Mean score latency
+  judge_score_mean:
+    min: 0.6
+    description: Mean LLM-judge score mapped to 0..1
+  judge_pass_rate:
+    min: 0.5
+    description: Fraction of cases the judge scored 4 or 5 out of 5
+  one_minus_brier:
+    min: 0.99
+    description: One minus the mean squared error of the predicted probability
+  mean_return:
+    min: 0.5
+    description: Mean episodic return
+  invalid_action_rate:
+    max: 0.15
+    description: Fraction of actions that were illegal
+  instruction_accuracy:
+    min: 0.5
+    description: Mean fraction of instruction checks that passed
+  judge_format_rate:
+    min: 0.9
+    description: Fraction of cases where the judge's reply could be read
+  name_accuracy:
+    min: 0.6
+    description: Called function names that match the expected calls
+  faithfulness:
+    min: 0.8
+    description: Answer claims supported by the retrieved contexts
+  answer_relevancy:
+    min: 0.6
+    description: How directly the answer addresses the question
+  answer_correctness:
+    min: 0.5
+    description: Fact-level F1 of the answer against the reference
+  rubric_mean:
+    min: 0.6
+    description: Mean judge criterion score mapped to 0..1
+  win_rate:
+    min: 0.4
+    description: Points won against the reference response, both orders

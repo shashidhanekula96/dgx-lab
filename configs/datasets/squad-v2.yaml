@@ -1,0 +1,12 @@
+id: squad-v2
+name: SQuAD 2.0
+task: extract
+phase: 2
+license: cc-by-sa-4.0
+source: hf:rajpurkar/squad_v2
+local_dir: squad-v2
+description: Extract the answer span, or reply unanswerable. First 100,000 train rows, shuffled with seed 1, then split 80/10/10.
+splits:
+  train: 80000
+  test: 10000
+  gold: 10000

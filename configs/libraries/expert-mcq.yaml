@@ -1,0 +1,20 @@
+id: expert-mcq
+name: Expertise
+tasks:
+  - expert
+primary: accuracy
+scorer_id: expert-v1
+slice_by: domain
+description: Multiple-choice questions score the chosen letter; short-answer questions score an exact or contained reference. Scores are broken down by domain.
+metrics:
+  - accuracy
+  - mean_f1
+  - format_validity_rate
+gates:
+  - exact_match
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  accuracy: Fraction of questions answered correctly.
+  mean_f1: Token F1 on short answers; 1 or 0 on multiple choice.
+  format_validity_rate: Fraction of multiple-choice replies that name an option letter, or short answers that are non-empty.

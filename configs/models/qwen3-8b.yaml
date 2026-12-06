@@ -1,0 +1,35 @@
+id: qwen3-8b
+name: Qwen3 8B
+repo: Qwen/Qwen3-8B
+family: qwen
+modality: text
+role: serve
+phase: 1
+local_dir: qwen3-8b
+dtype: bfloat16
+params_b: 8.2
+alignment: hybrid
+engine: vllm
+reasoning: true
+served_name: qwen3-8b
+license: apache-2.0
+tasks:
+  - smoke
+  - summarize
+  - extract
+  - categorize
+  - route
+play:
+  max_tokens: 16
+  temperature: 0.0
+  thinking: false
+  observation_format: structured
+serve:
+  max_model_len: 8192
+  gpu_memory_utilization: 0.75
+  extra_args: []
+  tool_parser: hermes
+campaign:
+  max_tokens: 8
+  disable_thinking: true
+notes: Primary text model. Weights live under ~/dgx-lab/models/qwen3-8b.

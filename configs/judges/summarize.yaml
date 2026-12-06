@@ -1,0 +1,16 @@
+id: summarize
+kind: score
+description: Grades a summary against a reference summary for faithfulness, coverage and concision.
+prompt: |-
+  You are grading a summary against a reference summary.
+  Source prompt:
+  {prompt}
+
+  Reference summary:
+  {reference}
+
+  Candidate summary:
+  {prediction}
+
+  Judge faithfulness to the source, coverage of the key points in the reference, and concision. Different wording is fine when the meaning matches.
+  Reply with only a JSON object: {{"score": <integer 1-5>, "reason": "<one short sentence>"}}. 5 is excellent and 1 is unusable.
