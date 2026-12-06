@@ -11,6 +11,7 @@ import os
 import random
 import re
 import signal
+import subprocess
 import threading
 import time
 from collections import Counter
@@ -171,8 +172,14 @@ def _pid_alive(pid: int) -> bool:
     except PermissionError:
         return True
     stat = Path(f"/proc/{pid}/stat")
-    if not stat.parent.parent.is_dir():  # no /proc (macOS): kill(pid, 0) succeeding is the answer
-        return True
+    if not stat.parent.parent.is_dir():  # no /proc (macOS): ask ps, which also reports zombies
+        try:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return True
+        return bool(state) and not state.startswith("Z")
     try:
         text = stat.read_text(encoding="utf-8")
     except OSError:
