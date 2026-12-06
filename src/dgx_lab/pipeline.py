@@ -669,16 +669,28 @@ def _predict_parallel(
 ) -> list[Any]:
     """Predictions in case order with ``workers`` requests in flight. A stop or any error cancels the rest."""
     results: list[Any] = [None] * len(rows)
+    failed = threading.Event()
+
+    def guarded(row: dict[str, Any]) -> Any:
+        # Workers stop taking rows as soon as one request fails, even before the main thread sees it.
+        if failed.is_set():
+            return None
+        try:
+            return predict_row(row)
+        except BaseException:
+            failed.set()
+            raise
+
     pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="score")
-    futures: dict[Future[Any], int] = {pool.submit(predict_row, row): index for index, row in enumerate(rows)}
+    futures: dict[Future[Any], int] = {pool.submit(guarded, row): index for index, row in enumerate(rows)}
     pending = set(futures)
     done = 0
     try:
         while pending:
             _raise_if_stopped(lab)
             finished, pending = wait(pending, timeout=_STOP_POLL_S, return_when=FIRST_COMPLETED)
-            for future in finished:
-                results[futures[future]] = future.result()
+            for future in sorted(finished, key=lambda item: item.exception() is None):
+                results[futures[future]] = future.result()  # a failed request raises here first
                 done += 1
             if finished:
                 on_done(done)
