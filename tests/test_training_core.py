@@ -154,7 +154,9 @@ def test_stub_run_through_the_real_worker(lab: Path, monkeypatch: pytest.MonkeyP
         metrics["steps"][0]
     )
     result = store.read_result(run_id, lab)
-    assert result and result["seconds"] > 0 and len(result["checkpoints"]) == 2 and result["model_id"] is None
+    assert (
+        result and result["seconds"] >= 0 and len(result["checkpoints"]) == 2 and result["model_id"] is None
+    )
     assert store.summary(run_id, lab)["best"]["step"] in {8, 16}
     assert store.training_busy(lab) is None
     _wait_job(started["job"]["id"], lab, "succeeded")

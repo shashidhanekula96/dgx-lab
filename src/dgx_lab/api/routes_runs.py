@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from dgx_lab.api.common import _mutate_error
 from dgx_lab.experiments import get_experiment, repo_root
-from dgx_lab.paths import data_root, ensure_data_layout
+from dgx_lab.paths import assert_under, data_root, ensure_data_layout
 from dgx_lab.ports import API_PORT
 from dgx_lab.promotion import evaluate_promotion
 from dgx_lab.report import build_report, ordered_cases
@@ -68,6 +68,10 @@ def create_run_endpoint(body: CreateRunBody) -> dict[str, Any]:
         path = Path(body.config_path)
         if not path.is_absolute():
             path = repo_root() / path
+        try:  # experiment configs live under configs/; never read other files for an API caller
+            path = assert_under(path, repo_root() / "configs")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="config_path must be a file under configs/") from exc
     elif body.experiment_id:
         try:
             exp = get_experiment(body.experiment_id)

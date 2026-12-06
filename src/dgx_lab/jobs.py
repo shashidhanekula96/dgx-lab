@@ -153,14 +153,16 @@ def submit(
 
 
 def _load(path: Path) -> dict[str, Any] | None:
+    # Check the live job first: a job writes its final state before leaving _LIVE, so reading the
+    # file afterwards never mistakes a job that just finished for one the server lost.
+    with _LOCK:
+        live = _LIVE.get(path.stem)
+    if live is not None:
+        return dict(live.state)
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    with _LOCK:
-        live = _LIVE.get(str(state.get("id")))
-    if live is not None:
-        return dict(live.state)
     if state.get("status") in ACTIVE:
         state["status"] = "interrupted"
         state["error"] = state.get("error") or "the server stopped before this job finished"

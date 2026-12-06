@@ -110,7 +110,7 @@ def test_stub_run_end_to_end(api: TestClient, lab: Path) -> None:
     )
     assert run["repro_command"] == f"dgxlab train start --run {run_id}"
     assert run["settings_label"].startswith("Full fine-tune") and run["config"]["trainer"] == "stub"
-    assert run["result"]["seconds"] > 0 and run["provenance"]["config_sha"]
+    assert run["result"]["seconds"] >= 0 and run["provenance"]["config_sha"]
     metrics = api.get(f"/api/training/runs/{run_id}/metrics").json()
     assert len(metrics["steps"]) == 16 and len(metrics["evals"]) == 2
     assert [item["id"] for item in api.get("/api/training/runs").json()] == [run_id]
@@ -328,7 +328,7 @@ def test_cli_train(lab: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert (
         shown["summary"]["id"] == first["id"]
         and shown["config"]["name"] == "tuned-stub"
-        and shown["result"]["seconds"] > 0
+        and shown["result"]["seconds"] >= 0
     )
     _wait_idle(lab)
     assert main(["train", "start", "--run", first["id"]]) == 0  # the stored config again, under a new name

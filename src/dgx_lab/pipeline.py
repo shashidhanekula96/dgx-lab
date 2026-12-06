@@ -171,6 +171,8 @@ def _pid_alive(pid: int) -> bool:
     except PermissionError:
         return True
     stat = Path(f"/proc/{pid}/stat")
+    if not stat.parent.parent.is_dir():  # no /proc (macOS): kill(pid, 0) succeeding is the answer
+        return True
     try:
         text = stat.read_text(encoding="utf-8")
     except OSError:

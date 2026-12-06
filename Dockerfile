@@ -17,9 +17,10 @@ WORKDIR /app
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
-RUN uv sync --frozen --no-dev
+# The wheel bundles a starter experiment, KPI targets and golden set from these folders.
 COPY configs ./configs
 COPY evals ./evals
+RUN uv sync --frozen --no-dev
 COPY scripts ./scripts
 COPY --from=web /web/dist ./web/dist
 ENV PATH=/app/.venv/bin:$PATH \

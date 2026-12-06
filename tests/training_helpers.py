@@ -30,6 +30,8 @@ def make_lab(
         "dgx_lab.training.preflight.package_status", lambda: {"peft": "1", "accelerate": "1", "laya": "1"}
     )
     monkeypatch.setattr("dgx_lab.training.preflight.gpu_snapshot", lambda: {"ok": False})
+    # Size checks are written for the reference box (DGX Spark, 119 GB unified memory), not the test runner.
+    monkeypatch.setattr("dgx_lab.training.preflight._system_memory_gb", lambda: 119.0)
     monkeypatch.setattr(
         "dgx_lab.training.runner.provenance", lambda *a, **k: {"config_sha": "x", "dataset_sha256": {}}
     )
