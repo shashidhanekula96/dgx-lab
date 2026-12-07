@@ -1,0 +1,54 @@
+/* Run page: one form, pick lists, submit row and result card. Shared tokens come from index.css. */
+.run-form { display: grid; gap: 0.9rem; padding: 0.9rem; }
+.pick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.pick-list legend { padding: 0 0.3rem; color: var(--muted); font-size: 0.82rem; }
+label.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+label.pick:has(input:checked) { border-color: var(--accent); background: rgba(198, 245, 78, 0.06); }
+label.pick:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+label.pick small { color: var(--faint); font-size: 0.74rem; }
+label.pick .status-dot { font-size: 0.74rem; color: var(--muted); }
+.run-form .banner { margin: 0; }
+.run-form details.advanced { display: grid; gap: 0.75rem; }
+.run-form details.advanced .generation-settings { margin-top: 0; padding-top: 0; border-top: 0; }
+.run-form details.advanced > .field { max-width: 22rem; }
+.check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; }
+.run-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.run-submit .btn { min-height: 2.4rem; }
+.run-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; margin-top: 1rem; padding: 0.85rem 1rem; }
+.run-outcome-score { font-size: 1.25rem; font-weight: 650; }
+.run-outcome .btn { margin-left: auto; }
+.run-form .banner a { text-decoration: underline; }
+.generation-settings .gen-concurrency { display: grid; gap: 0.3rem; min-width: 0; }
+.generation-settings .gen-chip {
+  justify-self: start;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.generation-settings .gen-chip:hover { border-color: var(--accent); color: var(--text); }
+.run-form .run-effect { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.run-form .run-effect b { color: var(--text); font-weight: 600; }
+.run-form .run-effect-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.run-form .run-link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 0.82rem; cursor: pointer; }
+.run-form .run-link:hover { color: var(--accent); }

@@ -1,0 +1,31 @@
+# Runtime candidate for x86_64 NVIDIA GPU hosts (RTX / A100 / H100 / L40S ...).
+# Not locked until smoke passes on your box. Override with VLLM_IMAGE=<image>@sha256:<digest>.
+
+candidate:
+  source: "docker.io/vllm/vllm-openai:latest (linux/amd64 platform manifest)"
+  inspected_at: "2026-11-22"
+  notes: >
+    amd64 platform digest from `docker buildx imagetools inspect vllm/vllm-openai:latest`.
+    Needs an NVIDIA driver with CUDA 12.x or newer and the NVIDIA Container Toolkit.
+    Re-inspect and re-pin when you want a newer vLLM.
+
+runtime:
+  engine: vllm
+  image: "vllm/vllm-openai@sha256:cf5b2fdd087eb4f6d261736967cc5cde974bd22ff4df50365f8fa419b6b4c484"
+  platform: linux/amd64
+  bind:
+    host: "127.0.0.1"
+    port: 8000
+  require_api_token: true
+
+model:
+  repo: Qwen/Qwen3-8B
+  local_dir: qwen3-8b
+  served_name: qwen3-8b
+  # ~16GB BF16 weights: a 24GB GPU fits it with a short context; lower gpu_memory_utilization if needed.
+  dtype: bfloat16
+
+resources:
+  gpu_memory_utilization: 0.85
+  max_model_len: 8192
+  disk_preferred_gb: 200

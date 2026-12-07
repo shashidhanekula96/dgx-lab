@@ -1,0 +1,28 @@
+id: qwen2.5-vl-3b
+name: Qwen2.5-VL 3B Instruct
+repo: Qwen/Qwen2.5-VL-3B-Instruct
+family: qwen2.5-vl
+modality: vision
+role: serve
+phase: 1
+local_dir: qwen2.5-vl-3b
+dtype: bfloat16
+params_b: 3.8
+alignment: instruct
+engine: vllm
+reasoning: false
+served_name: qwen2.5-vl-3b
+license: apache-2.0
+tasks:
+- categorize
+- route
+- extract
+- summarize
+- probability
+- instruct
+- toolcall
+serve:
+  max_model_len: 8192
+  gpu_memory_utilization: 0.75
+  extra_args: []
+notes: Requires the local multimodal smoke check against the pinned vLLM image for this platform before use in a compound experiment.

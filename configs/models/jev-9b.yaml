@@ -1,0 +1,22 @@
+id: jev-9b
+name: JEV 9B
+repo: autotrust/JEV-9B
+family: jev
+modality: text
+role: serve
+phase: 2
+local_dir: jev-9b
+dtype: bfloat16
+params_b: 9
+alignment: rlcd
+engine: jev
+served_name: jev-decision
+license: apache-2.0
+tasks:
+  - categorize
+  - route
+  - probability
+notes: >
+  Open JEV student. System 1 is the jev-decision LoRA: one completion token and logprobs.
+  Serve with ./scripts/phase1 serve jev-9b then score rlcd-choice or rlcd-noul.
+  Choice questions may have at most 16 options.

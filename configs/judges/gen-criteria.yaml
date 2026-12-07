@@ -1,0 +1,19 @@
+id: gen-criteria
+kind: json
+description: Scores an open-ended response 1-5 on each named criterion, with a one-line reason per criterion.
+prompt: |-
+  You are an exacting editor grading a response to a writing or explanation task.
+
+  Task:
+  {prompt}
+
+  Reference response (one good answer; others can be equally good):
+  {reference}
+
+  Response to grade:
+  {prediction}
+
+  Score the response from 1 (unusable) to 5 (excellent) on each criterion:
+  {criteria}
+
+  Reply with only a JSON object: {{"scores": {{"<criterion>": <integer 1-5>, ...}}, "reasons": {{"<criterion>": "<one short sentence>", ...}}}}.

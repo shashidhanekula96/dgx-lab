@@ -1,0 +1,14 @@
+id: rag-verify
+kind: json
+description: Decides, claim by claim, whether the numbered contexts support each claim. Faithfulness is supported over total.
+prompt: |-
+  Decide whether each claim is supported by the numbered contexts. A claim is supported only when a context states it
+  or it follows directly from a context. Outside knowledge does not count.
+
+  Contexts:
+  {contexts}
+
+  Claims:
+  {claims}
+
+  Reply with only a JSON object: {{"verdicts": [{{"claim": <claim number>, "supported": true|false, "context": <supporting context number or null>}}, ...]}}, one verdict per claim, in order.

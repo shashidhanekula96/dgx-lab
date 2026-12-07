@@ -1,0 +1,63 @@
+# Generic loopback vLLM server. One model at a time; the model card's `serve:` block drives it.
+# dgx_lab.model_server builds the env from the catalog (catalog.catalog_serve) and runs
+#   docker compose -p deployments -f deployments/vllm.compose.yaml up -d
+# The project (deployments) and container name (dgx-lab-vllm) match qwen3-8b-vllm and
+# jev-vllm, so `down` on the project removes whichever one is running before a swap.
+#
+# Env:
+#   VLLM_IMAGE              digest pin: vllm/vllm-openai@sha256:<64hex> (required)
+#   DGX_LAB_API_TOKEN       bearer token for the OpenAI API (required)
+#   MODEL_DIR               host weights dir, mounted read-only at /models/weights
+#   SERVED_MODEL_NAME       name the API serves (/v1/models)
+#   MAX_MODEL_LEN           context length (default 8192)
+#   GPU_MEMORY_UTILIZATION  fraction of unified memory vLLM may take (default 0.75)
+#   VLLM_EXTRA_ARGS         extra validated vLLM flags, space separated (default none)
+#   SERVE_PORT              loopback host port (default 8000)
+
+services:
+  vllm:
+    image: ${VLLM_IMAGE}
+    platform: ${VLLM_PLATFORM:-linux/arm64}
+    container_name: dgx-lab-vllm
+    ipc: host
+    restart: "no"
+    ports:
+      - "127.0.0.1:${SERVE_PORT:-8000}:8000"
+    environment:
+      HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN:-}
+      VLLM_API_KEY: ${DGX_LAB_API_TOKEN}
+    volumes:
+      - ${MODEL_DIR:-${HOME}/dgx-lab/models/qwen3-8b}:/models/weights:ro
+      - ${DGX_LAB_ROOT:-${HOME}/dgx-lab}/logs/vllm:/var/log/vllm
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # A string command is split into words after interpolation, so VLLM_EXTRA_ARGS
+    # may carry several flags. model_server validates each word before it gets here.
+    # The API key comes from VLLM_API_KEY (not --api-key) so it stays out of the process list.
+    # --trust-remote-code runs Python from the model repo: it is off by default; add it to a
+    # card's serve.extra_args only after reviewing that repo.
+    command: >-
+      /models/weights
+      --served-model-name ${SERVED_MODEL_NAME:-qwen3-8b}
+      --host 0.0.0.0
+      --port 8000
+      --gpu-memory-utilization ${GPU_MEMORY_UTILIZATION:-0.75}
+      --max-model-len ${MAX_MODEL_LEN:-8192}
+      ${VLLM_EXTRA_ARGS:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "curl -fsS -H \"Authorization: Bearer $$VLLM_API_KEY\" http://127.0.0.1:8000/v1/models || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 60
+      start_period: 180s

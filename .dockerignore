@@ -1,0 +1,16 @@
+.git
+.venv
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+lab-data
+.pytest_cache
+**/__pycache__
+.env
+.env.*
+.aws
+.claude
+.codex
+.cursor
+.agents

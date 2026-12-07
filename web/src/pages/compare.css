@@ -1,0 +1,114 @@
+/* Compare tabs: matrix, requirements, diff and leaderboard. Shared tokens come from index.css. */
+.cmp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.cmp-filters .field,
+.cmp-req .field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.cmp-filters select,
+.cmp-req select,
+.cmp-req input,
+.cmp-constraint select,
+.cmp-constraint input {
+  background: var(--bg-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 0.42rem 0.55rem;
+  min-width: 0;
+}
+.cmp-export { margin-left: auto; }
+
+.cmp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+.cmp-of { color: var(--muted); font-size: 0.9rem; font-weight: 400; }
+
+.cmp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.cmp-ramp {
+  width: 7rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, var(--panel)), color-mix(in srgb, var(--accent) 50%, var(--panel)));
+  border: 1px solid var(--line);
+}
+
+.cmp-scroll { overflow-x: auto; }
+.cmp-matrix th, .cmp-matrix td { white-space: nowrap; }
+.cmp-matrix thead th { position: sticky; top: 0; font-family: var(--mono); font-size: 0.72rem; }
+.cmp-empty-col { color: var(--faint); }
+.cmp-model { font-family: var(--font); }
+
+.cmp-cell {
+  --heat: 0%;
+  background: color-mix(in srgb, var(--accent) var(--heat), var(--panel));
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.cmp-cell a { display: inline-block; min-width: 3rem; color: var(--text); }
+.cmp-cell a:hover { color: var(--accent-ink); text-decoration: underline; }
+.cmp-cell.ok { background: color-mix(in srgb, var(--ok) 16%, var(--panel)); }
+.cmp-cell.fail { background: color-mix(in srgb, var(--fail) 16%, var(--panel)); }
+.cmp-none { background: transparent; color: var(--faint); }
+.cmp-run {
+  margin-left: 0.4rem;
+  font-family: var(--font);
+  font-size: 0.72rem;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 0.05rem 0.4rem;
+}
+.cmp-run:hover { color: var(--accent); border-color: var(--accent); }
+.cmp-badge {
+  margin-left: 0.3rem;
+  font-size: 0.66rem;
+  color: var(--info);
+  border: 1px solid rgba(142, 183, 214, 0.4);
+  border-radius: 999px;
+  padding: 0 0.35rem;
+}
+
+.cmp-req { display: grid; gap: 0.6rem; padding: 0.85rem; }
+.cmp-req-head, .cmp-constraint, .cmp-req-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.cmp-constraint { align-items: center; }
+.cmp-weights { flex: 1 1 16rem; }
+
+.cmp-ranked { display: grid; gap: 0.6rem; margin-bottom: 0.8rem; }
+.cmp-rank { display: grid; gap: 0.45rem; padding: 0.7rem 0.9rem; }
+.cmp-rank.pass { border-left: 3px solid var(--ok); }
+.cmp-rank.fail { border-left: 3px solid var(--fail); }
+.cmp-rank header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.cmp-pos { font-family: var(--mono); color: var(--muted); }
+.cmp-score { margin-left: auto; font-size: 0.82rem; }
+.cmp-reasons { margin: 0; padding-left: 1.1rem; color: var(--fail); font-size: 0.85rem; }
+.cmp-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.82rem; }
+.cmp-missing .btn { padding: 0.2rem 0.55rem; font-size: 0.78rem; }
+
+.cmp-run-missing { margin-bottom: 0.7rem; }
+.cmp-ref td { opacity: 0.7; font-style: italic; }
+.cmp-ref:first-of-type td, tr:not(.cmp-ref) + .cmp-ref td { border-top: 1px dashed var(--line-strong); }
+
+.cmp-constraint input[type='number'] { width: 6rem; }
+.cmp-tiles { margin-bottom: 0.4rem; }
+.cmp-pickers { margin-bottom: 1rem; }
+.cmp-paired { margin: 0 0 0.8rem; font-size: 0.9rem; color: var(--muted); }
+.cmp-paired strong { color: var(--text); }
+.cmp-constraint select, .cmp-constraint input, .cmp-constraint .btn { font-size: 0.85rem; }

@@ -25,14 +25,17 @@ jobs:
       - run: uv run ruff check src tests
       - run: uv run ruff format --check src tests
       - name: Shell syntax
-        run: bash -n scripts/phase1
+        run: |
+          bash -n scripts/phase1
+          for f in scripts/lab-start scripts/lab-server scripts/lab-ui startup.sh; do bash -n "$f"; done
 
   test:
+    # The lab runs on Linux and macOS (Windows through WSL). No GPU or model weights needed.
     needs: lint
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -41,10 +44,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --frozen --group dev
-      - run: uv run pytest -q
+      - name: Tests
+        env:
+          DGX_LAB_ROOT: ${{ runner.temp }}/lab
+        run: uv run pytest -q -m "not live"
 
   package:
-    # Proves `pip install` users get working defaults without cloning the repo.
+    # Proves `pip install` users get working CLI defaults without cloning the repo.
     needs: lint
     runs-on: ubuntu-latest
     steps:
@@ -62,3 +68,46 @@ jobs:
           /tmp/venv/bin/dgxlab credits
           /tmp/venv/bin/dgxlab init-config -o exp.yaml
           /tmp/venv/bin/python -c "from dgx_lab.paths import bundled_default as b; [print(b(k)) for k in ('golden','kpis','experiment')]"
+
+  web:
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Install the API for the browser tests
+        working-directory: .
+        run: uv sync --frozen --group dev
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests against a fresh, empty lab
+        env:
+          PLAYWRIGHT_START_SERVER: "1"
+          DGX_LAB_ROOT: ${{ runner.temp }}/lab
+        run: npx playwright test --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/test-results
+          retention-days: 7
+
+  docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app image
+        run: docker build -t dgx-lab:ci .

@@ -1,0 +1,13 @@
+id: rlcd-noul-large
+name: RLCD noul large (yes/no probability)
+task: probability
+phase: 2
+license: lab-authored
+source: generate:rlcd-noul-large
+local_dir: rlcd-noul-large
+rows_expected: 1000
+description: 800/100/100 calibrated yes/no probabilities for JEV noul and Laya. Generated locally, no download.
+splits:
+  train: 800
+  test: 100
+  gold: 100

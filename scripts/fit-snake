@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fit the Laya choice head on Snake shortest-path demonstrations and write ~/dgx-lab/models/laya-snake.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+cd "${ROOT}"
+exec uv run --extra decision python -m dgx_lab.snake_fit "$@"

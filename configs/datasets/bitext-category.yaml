@@ -1,0 +1,12 @@
+id: bitext-category
+name: Bitext support category
+task: categorize
+phase: 2
+license: cdla-sharing-1.0
+source: hf:bitext/Bitext-customer-support-llm-chatbot-training-dataset
+local_dir: bitext-category
+description: Bitext customer-support instructions. Predict one of 11 categories. Downloaded as published, shuffled with seed 1, then split. Test and gold rows whose prompt also appears in train are dropped, so a model fitted on train is never scored on a prompt it has seen.
+splits:
+  train: 11872
+  test: 4508
+  gold: 8961

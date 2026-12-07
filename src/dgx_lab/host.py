@@ -1,6 +1,11 @@
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-"""Host profile detection — OS, arch, CPU, memory, optional NVIDIA/Docker."""
+"""Host capabilities: what this machine can run.
+
+Local vLLM serving needs an NVIDIA GPU, CUDA 12+ and Docker GPU access on linux/arm64
+(DGX Spark, the reference box) or linux/amd64. Without those the lab still works with
+Ollama models and OpenAI-compatible endpoints; ``ollama`` and ``disk_preferred`` are advisory.
+"""
 
 from __future__ import annotations
 
@@ -63,39 +68,50 @@ class HostProfile:
 
 @dataclass
 class HostReport:
-    """Compatibility wrapper used by scripts and tests."""
-
-    profile: HostProfile | None = None
     checks: list[CheckResult] = field(default_factory=list)
-    preferred_disk_gb: float = 0.0
+    preferred_disk_gb: float = 500.0
 
     @property
     def ok(self) -> bool:
-        # A detected profile means the CLI can run on this machine.
-        # Optional GPU/Docker absences are informational, not hard failures.
-        if self.profile is not None:
-            return True
-        return all(c.ok for c in self.checks if c.name != "disk_preferred")
+        """True when this host can serve vLLM models locally."""
+        return all(c.ok for c in self.checks if c.name not in ADVISORY)
 
     @property
     def hard_failures(self) -> list[CheckResult]:
-        if self.profile is not None:
-            return []
-        return [c for c in self.checks if not c.ok and c.name != "disk_preferred"]
+        return [c for c in self.checks if not c.ok and c.name not in ADVISORY]
 
     def summary(self) -> str:
-        if self.profile is not None:
-            return self.profile.summary()
         lines = []
         for c in self.checks:
-            mark = "PASS" if c.ok else ("WARN" if c.name == "disk_preferred" else "FAIL")
+            mark = "PASS" if c.ok else "FAIL"
+            if c.name in ADVISORY and not c.ok:
+                mark = "WARN"
             lines.append(f"[{mark}] {c.name}: {c.detail}")
         if self.ok:
-            lines.append("HOST GATE: PASS")
+            lines.append("HOST GATE: PASS (can serve vLLM models locally)")
         else:
             fails = ", ".join(c.name for c in self.hard_failures)
-            lines.append(f"HOST GATE: FAIL ({fails})")
+            lines.append(
+                f"HOST GATE: FAIL — local vLLM serving is unavailable here ({fails}). "
+                "Ollama models and OpenAI-compatible endpoints still work."
+            )
         return "\n".join(lines)
+
+
+ADVISORY = {"disk_preferred", "ollama"}
+SUPPORTED_ARCH = {
+    "aarch64": "linux/arm64",
+    "arm64": "linux/arm64",
+    "x86_64": "linux/amd64",
+    "amd64": "linux/amd64",
+}
+MIN_CUDA_MAJOR = 12
+
+
+def host_platform() -> str:
+    """Docker platform string for this machine, e.g. ``linux/arm64`` (DGX Spark) or ``linux/amd64``."""
+    machine = platform.machine().lower()
+    return SUPPORTED_ARCH.get(machine, f"linux/{machine}")
 
 
 def _run(cmd: list[str], timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
@@ -153,13 +169,14 @@ def probe_memory_bytes() -> int | None:
 
 
 def check_arch() -> CheckResult:
-    machine = platform.machine().lower() or "unknown"
-    return CheckResult("arch", True, f"machine={machine}")
+    machine = platform.machine().lower()
+    ok = machine in SUPPORTED_ARCH
+    return CheckResult("arch", ok, f"machine={machine} (vLLM images exist for aarch64 and x86_64)")
 
 
 def check_nvidia_smi() -> CheckResult:
     if shutil.which("nvidia-smi") is None:
-        return CheckResult("nvidia_smi", False, "nvidia-smi not found on PATH (optional)")
+        return CheckResult("nvidia_smi", False, "nvidia-smi not found on PATH")
     proc = _run(["nvidia-smi"])
     if proc.returncode != 0:
         return CheckResult(
@@ -167,42 +184,35 @@ def check_nvidia_smi() -> CheckResult:
             False,
             f"nvidia-smi failed (rc={proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}",
         )
+    gpu_line = next(
+        (ln for ln in proc.stdout.splitlines() if "NVIDIA" in ln and "GPU" not in ln[:3]),
+        "",
+    )
+    # Prefer product name from -L
     name_proc = _run(["nvidia-smi", "-L"])
-    detail = name_proc.stdout.strip() or "nvidia-smi ok"
+    detail = name_proc.stdout.strip() or gpu_line or "nvidia-smi ok"
     return CheckResult("nvidia_smi", True, detail.replace("\n", "; "))
 
 
-def check_cuda() -> CheckResult:
+def check_cuda_major(min_major: int = MIN_CUDA_MAJOR) -> CheckResult:
     if shutil.which("nvidia-smi") is None:
-        return CheckResult("cuda", False, "nvidia-smi missing; CUDA unknown (optional)")
+        return CheckResult("cuda", False, "nvidia-smi missing; cannot read CUDA version")
     proc = _run(["nvidia-smi"])
     match = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", proc.stdout)
     if not match:
         return CheckResult("cuda", False, "could not parse CUDA Version from nvidia-smi")
     major, minor = int(match.group(1)), int(match.group(2))
-    return CheckResult("cuda", True, f"CUDA {major}.{minor}")
-
-
-def check_cuda_major(required_major: int = 13) -> CheckResult:
-    """Legacy helper: report whether CUDA major matches ``required_major``."""
-    base = check_cuda()
-    if not base.ok:
-        return CheckResult("cuda", False, base.detail)
-    match = re.search(r"CUDA (\d+)\.(\d+)", base.detail)
-    if not match:
-        return CheckResult("cuda", False, base.detail)
-    major = int(match.group(1))
-    ok = major == required_major
+    ok = major >= min_major
     return CheckResult(
         "cuda",
         ok,
-        f"{base.detail} (require major {required_major})" if not ok else base.detail,
+        f"CUDA {major}.{minor} (need {min_major}.x or newer)",
     )
 
 
 def check_docker() -> CheckResult:
     if shutil.which("docker") is None:
-        return CheckResult("docker", False, "docker not found on PATH (optional)")
+        return CheckResult("docker", False, "docker not found on PATH")
     proc = _run(["docker", "info"])
     if proc.returncode != 0:
         return CheckResult(
@@ -213,15 +223,28 @@ def check_docker() -> CheckResult:
     return CheckResult("docker", True, "docker daemon reachable")
 
 
+def _probe_image() -> str:
+    """A CUDA base image the host driver accepts: 13.x on CUDA 13 hosts (DGX Spark), else 12.x."""
+    if override := os.environ.get("DGX_LAB_CUDA_PROBE_IMAGE"):
+        return override
+    proc = _run(["nvidia-smi"]) if shutil.which("nvidia-smi") else None
+    match = re.search(r"CUDA Version:\s*(\d+)", proc.stdout) if proc else None
+    if match and int(match.group(1)) >= 13:
+        return "nvidia/cuda:13.0.0-base-ubuntu24.04"
+    return "nvidia/cuda:12.8.0-base-ubuntu24.04"
+
+
 def check_docker_gpu() -> CheckResult:
-    """Verify Docker can see an NVIDIA GPU (CDI or --gpus). Optional capability."""
+    """Verify Docker can see an NVIDIA GPU (CDI or --gpus)."""
     if shutil.which("docker") is None:
         return CheckResult("docker_gpu", False, "docker not found")
+    # Prefer a lightweight inspect of docker info for nvidia runtime / CDI
     info = _run(["docker", "info"])
     blob = (info.stdout + info.stderr).lower()
     hints = ("nvidia.com/gpu", "nvidia", "cdi")
     has_hint = any(h in blob for h in hints)
 
+    # Try a real GPU probe; fall back to info hints if image pull is unavailable
     probe = _run(
         [
             "docker",
@@ -229,7 +252,7 @@ def check_docker_gpu() -> CheckResult:
             "--rm",
             "--gpus",
             "all",
-            "nvidia/cuda:13.0.0-base-ubuntu24.04",
+            _probe_image(),
             "nvidia-smi",
             "-L",
         ],
@@ -238,6 +261,7 @@ def check_docker_gpu() -> CheckResult:
     if probe.returncode == 0 and "GPU" in probe.stdout:
         return CheckResult("docker_gpu", True, probe.stdout.strip().replace("\n", "; "))
 
+    # Alternate CDI device request (Spark often uses CDI)
     probe2 = _run(
         [
             "docker",
@@ -245,7 +269,7 @@ def check_docker_gpu() -> CheckResult:
             "--rm",
             "--device",
             "nvidia.com/gpu=all",
-            "nvidia/cuda:13.0.0-base-ubuntu24.04",
+            _probe_image(),
             "nvidia-smi",
             "-L",
         ],
@@ -268,22 +292,68 @@ def check_docker_gpu() -> CheckResult:
     return CheckResult("docker_gpu", False, f"no Docker GPU access: {err}")
 
 
-def check_disk(path: Path | None = None, preferred_gb: float = 0.0) -> CheckResult:
+def check_ollama(timeout: float = 2.0) -> CheckResult:
+    """Advisory: is an Ollama server reachable at OLLAMA_HOST (default 127.0.0.1:11434)?"""
+    from dgx_lab.endpoints import ollama_base_url
+
+    base = ollama_base_url()
+    try:
+        import httpx
+
+        resp = httpx.get(f"{base}/api/version", timeout=timeout)
+        resp.raise_for_status()
+        version = (resp.json() or {}).get("version", "?")
+        return CheckResult("ollama", True, f"Ollama {version} at {base}")
+    except Exception:  # noqa: BLE001 - advisory probe
+        hint = "installed but not running" if shutil.which("ollama") else "not installed (https://ollama.com)"
+        return CheckResult("ollama", False, f"no Ollama server at {base}: {hint}")
+
+
+def check_disk(path: Path | None = None, preferred_gb: float = 500.0) -> CheckResult:
     target = path or Path.home()
     usage = shutil.disk_usage(target)
     free_gb = usage.free / (1024**3)
-    if preferred_gb <= 0:
-        return CheckResult(
-            "disk_preferred",
-            True,
-            f"{free_gb:.1f} GiB free on {target}",
-        )
     ok = free_gb >= preferred_gb
     return CheckResult(
         "disk_preferred",
         ok,
         f"{free_gb:.1f} GiB free on {target} (preferred >= {preferred_gb:.0f} GiB)",
     )
+
+
+def check_host(
+    *,
+    probe_docker_gpu: bool = True,
+    preferred_disk_gb: float = 500.0,
+    disk_path: Path | None = None,
+) -> HostReport:
+    """Check what this host can run. ``ok`` means local vLLM serving; ``ollama`` and disk are advisory."""
+    report = HostReport(preferred_disk_gb=preferred_disk_gb)
+    report.checks.append(check_arch())
+    report.checks.append(check_nvidia_smi())
+    report.checks.append(check_cuda_major())
+    report.checks.append(check_docker())
+    if probe_docker_gpu:
+        report.checks.append(check_docker_gpu())
+    else:
+        report.checks.append(CheckResult("docker_gpu", True, "skipped (probe_docker_gpu=False)"))
+    report.checks.append(check_ollama())
+    report.checks.append(check_disk(disk_path, preferred_disk_gb))
+    return report
+
+
+# --- Host profile (recorded on runs and shown by `dgxlab check-host`) ---
+
+
+def check_cuda() -> CheckResult:
+    if shutil.which("nvidia-smi") is None:
+        return CheckResult("cuda", False, "nvidia-smi missing; CUDA unknown (optional)")
+    proc = _run(["nvidia-smi"])
+    match = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", proc.stdout)
+    if not match:
+        return CheckResult("cuda", False, "could not parse CUDA Version from nvidia-smi")
+    major, minor = int(match.group(1)), int(match.group(2))
+    return CheckResult("cuda", True, f"CUDA {major}.{minor}")
 
 
 def detect_profile(
@@ -389,29 +459,3 @@ def profile_matches_requires(profile: HostProfile, requires: dict[str, Any] | No
         errors.append(f"cuda_major_min={min_cuda} but CUDA not detected")
 
     return errors
-
-
-def check_host(
-    *,
-    probe_docker_gpu: bool = False,
-    preferred_disk_gb: float = 0.0,
-    disk_path: Path | None = None,
-) -> HostReport:
-    """Detect host profile. Always returns ``ok=True`` for CLI-ready machines."""
-    profile = detect_profile(
-        probe_docker_gpu=probe_docker_gpu,
-        preferred_disk_gb=preferred_disk_gb,
-        disk_path=disk_path,
-    )
-    # Fill disk_free_gib from check
-    for c in profile.checks:
-        if c.name == "disk_preferred":
-            match = re.search(r"([\d.]+) GiB free", c.detail)
-            if match:
-                profile.disk_free_gib = float(match.group(1))
-    report = HostReport(
-        profile=profile,
-        checks=list(profile.checks),
-        preferred_disk_gb=preferred_disk_gb,
-    )
-    return report

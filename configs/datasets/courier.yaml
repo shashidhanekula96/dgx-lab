@@ -1,0 +1,13 @@
+id: courier
+name: Courier grid
+task: decide
+phase: 2
+license: lab-authored
+source: generate:courier
+local_dir: courier
+rows_expected: 120
+description: 80/20/20 courier boards. Reach two goals. The system loads the next map. North-only misses. Generated locally.
+splits:
+  train: 80
+  test: 20
+  gold: 20

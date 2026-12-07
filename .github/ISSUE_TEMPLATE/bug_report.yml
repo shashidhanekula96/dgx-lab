@@ -11,7 +11,7 @@ body:
     id: what
     attributes:
       label: What happened?
-      description: Include the exact command and the error output (run with DGX_LAB_DEBUG=1 for a traceback).
+      description: The page or exact command, and the error output (run CLI commands with DGX_LAB_DEBUG=1 for a traceback).
     validations:
       required: true
   - type: textarea
@@ -23,15 +23,23 @@ body:
   - type: dropdown
     id: backend
     attributes:
-      label: Backend
-      options: [vLLM, SGLang, Ollama, LM Studio, llama.cpp, Remote gateway / hosted API, Other, N/A]
+      label: Model backend
+      multiple: true
+      options: [vLLM (local GPU), Ollama, LM Studio, llama.cpp, SGLang, Remote gateway / hosted API, Laya / JEV, N/A]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run it
+      options: [./startup.sh (clone), docker compose, PyPI CLI (pip / uv tool), Other]
     validations:
       required: true
   - type: textarea
     id: host
     attributes:
       label: Environment
-      description: "`dgxlab --version` and `dgxlab check-host` output (redact the hostname if you like)."
+      description: "`dgxlab --version` and `dgxlab doctor` output (redact the hostname if you like)."
       render: text
     validations:
       required: true

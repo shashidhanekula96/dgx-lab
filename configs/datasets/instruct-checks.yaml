@@ -1,0 +1,13 @@
+id: instruct-checks
+name: Instruction checks
+task: instruct
+phase: 2
+license: lab-authored
+source: generate:instruct-checks
+local_dir: instruct-checks
+rows_expected: 120
+description: 80/20/20 verifiable instruction constraints. A case passes only when every check holds. Generated locally.
+splits:
+  train: 80
+  test: 20
+  gold: 20

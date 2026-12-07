@@ -1,0 +1,20 @@
+id: openrouter-example
+name: Qwen3 8B via OpenRouter (example)
+repo: Qwen/Qwen3-8B
+family: qwen
+modality: text
+role: serve
+params_b: 8.2
+engine: openai
+reasoning: true
+served_name: qwen/qwen3-8b
+notes: >
+  Example of an OpenAI-compatible endpoint. Set OPENROUTER_API_KEY in the environment that starts
+  the lab, or copy this card and point base_url at LM Studio (http://127.0.0.1:1234), a llama.cpp
+  server, a vLLM/TGI server on a cloud cluster, or OpenAI. The key is read from the env var only.
+endpoint:
+  base_url: https://openrouter.ai/api
+  model: qwen/qwen3-8b
+  api_key_env: OPENROUTER_API_KEY
+  allow_remote: true
+  server: openai

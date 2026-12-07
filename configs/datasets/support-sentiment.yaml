@@ -1,0 +1,12 @@
+id: support-sentiment
+name: Support sentiment
+task: categorize
+phase: 2
+license: cc0-1.0
+source: hf:Saif7800/customer_qa_dataset
+local_dir: support-sentiment
+description: Customer-service tickets. Predict the sentiment label. First 100,000 rows, shuffled with seed 1, then split 80/10/10.
+splits:
+  train: 80000
+  test: 10000
+  gold: 10000

@@ -1,0 +1,31 @@
+id: tool-call
+name: Tool call
+tasks:
+  - toolcall
+primary: exact_match
+scorer_id: tool-call-v2
+slice_by: category
+description: Every expected function call, matched by name and arguments in any order, with string and number forms treated alike. An empty reference means the model should call nothing.
+metrics:
+  - exact_match
+  - success_rate
+  - name_accuracy
+  - arg_accuracy
+  - call_f1
+  - irrelevance_accuracy
+  - mean_f1
+  - format_validity_rate
+gates:
+  - exact_match
+  - name_accuracy
+  - format_validity_rate
+  - mean_latency_ms
+definitions:
+  exact_match: Fraction of cases where the calls made are exactly the expected calls, no more and no fewer.
+  success_rate: Same as exact match.
+  name_accuracy: Overlap of called function names with the expected names, over the larger of the two counts.
+  arg_accuracy: Mean fraction of expected arguments with the right value, on calls whose function name matched.
+  call_f1: F1 between the calls made and the expected calls; a case with nothing expected and nothing called scores 1.
+  irrelevance_accuracy: On cases where no function fits, the fraction where the model called nothing.
+  mean_f1: Same as call F1.
+  format_validity_rate: Fraction of replies that parse as function calls, or that call nothing when nothing fits.

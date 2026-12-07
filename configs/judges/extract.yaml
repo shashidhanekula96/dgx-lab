@@ -1,0 +1,16 @@
+id: extract
+kind: score
+description: Grades an extracted answer against the reference span.
+prompt: |-
+  You are grading an extraction answer against the reference span.
+  Source prompt:
+  {prompt}
+
+  Reference answer:
+  {reference}
+
+  Candidate answer:
+  {prediction}
+
+  Judge whether the candidate states the same information as the reference, with nothing wrong or invented. Extra harmless words are a minor fault.
+  Reply with only a JSON object: {{"score": <integer 1-5>, "reason": "<one short sentence>"}}. 5 is excellent and 1 is unusable.

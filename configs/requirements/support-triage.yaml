@@ -1,0 +1,11 @@
+id: support-triage
+name: Support triage
+split: gold
+row_limit: all
+constraints:
+  - {dataset: support-category, metric: exact_match, op: ">=", value: 0.85}
+  - {dataset: support-intent, metric: exact_match, op: ">=", value: 0.8}
+  - {dataset: support-sentiment, metric: exact_match, op: ">=", value: 0.75}
+  - {dataset: "*", metric: p95_latency_ms, op: "<=", value: 800}
+  - {model: params_b, op: "<=", value: 10}
+weights: {support-category: 2, support-intent: 1, support-sentiment: 1}

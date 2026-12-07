@@ -1,0 +1,18 @@
+id: laya-bitext
+name: Laya Bitext
+repo: convaiinnovations/laya
+family: laya
+modality: text
+role: serve
+phase: 2
+local_dir: laya-bitext
+dtype: float16
+params_b: 0.42
+alignment: rlcd
+engine: laya
+license: apache-2.0
+tasks:
+  - categorize
+play:
+  observation_format: structured
+notes: Laya fine-tuned on bitext-category train. Weights are written by dgx_lab.laya_fit. Score test or gold; do not fit on those splits.

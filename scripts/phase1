@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-# Operator workflow (Linux/macOS convenience). Windows: use `uv run dgxlab ...`.
-# Subcommands: init | check-host | download-model | admit | serve | smoke | lock | run-baseline
+# vLLM runtime workflow: host check, download, admit, serve, smoke, lock (DGX Spark or any NVIDIA GPU host).
+# Subcommands: init | check-host | download-model | admit | serve | stop | smoke | lock | run-baseline
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,18 +10,22 @@ export PATH="${HOME}/.local/bin:${PATH}"
 export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 DGX_LAB_ROOT="${DGX_LAB_ROOT:-${HOME}/dgx-lab}"
-COMPOSE_FILE="${COMPOSE_FILE:-${ROOT}/deployments/qwen3-8b-vllm.compose.yaml}"
-CANDIDATE_CFG="${CANDIDATE_CFG:-${ROOT}/configs/runtime-candidates/qwen3-8b-spark.yaml}"
+case "$(uname -m)" in
+  x86_64|amd64) DEFAULT_CANDIDATE="vllm-x86_64.yaml" ;;
+  *) DEFAULT_CANDIDATE="qwen3-8b-spark.yaml" ;;  # DGX Spark / aarch64
+esac
+CANDIDATE_CFG="${CANDIDATE_CFG:-${ROOT}/configs/runtime-candidates/${DEFAULT_CANDIDATE}}"
 EXPERIMENT_CFG="${EXPERIMENT_CFG:-${ROOT}/configs/experiments/baseline-qwen3-8b.yaml}"
 KPI_CFG="${KPI_CFG:-${ROOT}/configs/kpis/default.yaml}"
 GOLDEN="${GOLDEN:-${ROOT}/evals/golden/smoke.jsonl}"
 MODEL_DIR="${MODEL_DIR:-${DGX_LAB_ROOT}/models/qwen3-8b}"
 MODEL_REPO="${MODEL_REPO:-Qwen/Qwen3-8B}"
 SERVE_HOST="${SERVE_HOST:-127.0.0.1}"
-SERVE_PORT="${SERVE_PORT:-8000}"
-SERVE_BIND_HOST="${SERVE_BIND_HOST:-${SERVE_HOST}}"
-ALLOW_NON_LOOPBACK_BIND="${ALLOW_NON_LOOPBACK_BIND:-0}"
-BASE_URL="${BASE_URL:-http://${SERVE_HOST}:${SERVE_PORT}}"
+SERVE_PORT="${SERVE_PORT:-${DGX_LAB_MODEL_PORT:-8000}}"
+BASE_URL="http://${SERVE_HOST}:${SERVE_PORT}"
+export DGX_LAB_MODEL_PORT="${SERVE_PORT}"
+export DGX_LAB_MODEL_HOST="${SERVE_HOST}"
+export DGX_LAB_MODEL_BASE_URL="${BASE_URL}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -58,7 +62,12 @@ cmd_init() {
     "${DGX_LAB_ROOT}/records" \
     "${DGX_LAB_ROOT}/logs"
   need_uv
-  (cd "${ROOT}" && uv sync --group dev)
+  local extras="${DGX_LAB_EXTRAS-}"
+  if [[ -z "${DGX_LAB_EXTRAS+x}" ]] && command -v nvidia-smi >/dev/null 2>&1; then extras="decision"; fi
+  local args=()
+  for extra in ${extras}; do args+=(--extra "${extra}"); done
+  (cd "${ROOT}" && uv sync --group dev ${args[@]+"${args[@]}"} --inexact)
+  # Generate API token if missing
   if [[ -z "${DGX_LAB_API_TOKEN:-}" ]]; then
     if [[ -f "${DGX_LAB_ROOT}/.api_token" ]]; then
       info "Reusing token from ${DGX_LAB_ROOT}/.api_token"
@@ -77,44 +86,73 @@ cmd_init() {
 }
 
 cmd_check_host() {
-  info "Detecting host profile (multi-OS)"
-  if [[ "${PROBE_DOCKER_GPU:-0}" == "1" ]]; then
-    dgxlab check-host --json --probe-docker-gpu
-  else
-    dgxlab check-host --json
+  info "Checking what this host can run"
+  py - <<'PY'
+from dgx_lab.host import check_host
+import sys
+report = check_host(probe_docker_gpu=True)
+print(report.summary())
+sys.exit(0 if report.ok else 1)
+PY
+}
+
+apply_catalog() {
+  local model_id="${1:-}"
+  [[ -z "${model_id}" ]] && return 0
+  local spec
+  spec="$(MODEL_ID="${model_id}" py - <<'PY'
+import os
+from dgx_lab.catalog import catalog_serve, model_by_id
+model_id = os.environ["MODEL_ID"]
+try:
+    card = catalog_serve(model_id)
+except (KeyError, ValueError):
+    card = model_by_id(model_id)
+    print(card.get("engine") or "")
+    print(card.get("repo") or "")
+    print(card["local_dir"])
+    print(card.get("served_name") or card["id"])
+    print("0")
+    print("")
+    raise SystemExit(0)
+print(card["engine"])
+print(card["repo"])
+print(card["local_dir"])
+print(card["served_name"])
+print("1")
+print(card.get("compose") or "")
+PY
+)" || die "Unknown model id: ${model_id}"
+  local engine repo local_dir served installed compose
+  engine="$(printf '%s\n' "${spec}" | awk 'NR==1')"
+  repo="$(printf '%s\n' "${spec}" | awk 'NR==2')"
+  local_dir="$(printf '%s\n' "${spec}" | awk 'NR==3')"
+  served="$(printf '%s\n' "${spec}" | awk 'NR==4')"
+  installed="$(printf '%s\n' "${spec}" | awk 'NR==5')"
+  compose="$(printf '%s\n' "${spec}" | awk 'NR==6')"
+  MODEL_REPO="${repo}"
+  MODEL_DIR="${local_dir}"
+  SERVED_MODEL_NAME="${served}"
+  CATALOG_ENGINE="${engine}"
+  if [[ -n "${compose}" ]]; then
+    COMPOSE_FILE="${ROOT}/${compose}"
+  fi
+  if [[ "${2:-}" == "serve" ]]; then
+    [[ "${engine}" == "vllm" || "${engine}" == "jev" ]] || die "${model_id}: ${engine} is not served on the loopback chat server"
+    [[ "${installed}" == "1" ]] || die "${model_id} weights are not installed"
   fi
 }
 
+# download-model / serve / stop run the same Python as the Models page
+# (dgx_lab.model_server), so the compose env, revision pin and records match.
 cmd_download_model() {
-  info "Downloading ${MODEL_REPO} -> ${MODEL_DIR}"
-  mkdir -p "$(dirname "${MODEL_DIR}")"
-  if [[ -d "${MODEL_DIR}" ]] && compgen -G "${MODEL_DIR}/*.safetensors" > /dev/null 2>&1; then
-    info "Model weights already present under ${MODEL_DIR}; skipping download"
-    return 0
-  fi
+  local model_id="${1:-qwen3-8b}"
   if [[ -z "${HF_TOKEN:-}" ]]; then
     echo "NOTE: HF_TOKEN not set. Public models may still download;"
     echo "      gated repos require: export HF_TOKEN=..."
   fi
-  if command -v hf >/dev/null 2>&1; then
-    hf download "${MODEL_REPO}" --local-dir "${MODEL_DIR}"
-  elif command -v huggingface-cli >/dev/null 2>&1; then
-    huggingface-cli download "${MODEL_REPO}" --local-dir "${MODEL_DIR}"
-  else
-    need_uv
-    (cd "${ROOT}" && uv pip install --quiet huggingface_hub)
-    py - <<PY
-from huggingface_hub import snapshot_download
-import os
-snapshot_download(
-    repo_id="${MODEL_REPO}",
-    local_dir="${MODEL_DIR}",
-    token=os.environ.get("HF_TOKEN") or None,
-)
-print("downloaded to ${MODEL_DIR}")
-PY
-  fi
-  info "download-model complete"
+  info "Downloading ${model_id} at a pinned Hugging Face commit"
+  DGX_LAB_ROOT="${DGX_LAB_ROOT}" dgxlab download-model "${model_id}"
 }
 
 cmd_admit() {
@@ -131,29 +169,37 @@ PY
 }
 
 cmd_serve() {
-  : "${VLLM_IMAGE:?VLLM_IMAGE required}"
-  : "${DGX_LAB_API_TOKEN:?DGX_LAB_API_TOKEN required}"
-  case "${SERVE_BIND_HOST}" in
-    0.0.0.0 | :: | "[::]" | "")
-      die "Refusing to publish on all interfaces (${SERVE_BIND_HOST:-<empty>}); set SERVE_BIND_HOST to 127.0.0.1 or one specific interface IP"
-      ;;
+  local model_id="${1:-qwen3-8b}"
+  shift || true
+  # The lab's vLLM container always publishes on 127.0.0.1 (deployments/vllm.compose.yaml).
+  case "${SERVE_BIND_HOST:-127.0.0.1}" in
+    127.0.0.1 | localhost) ;;
+    *) die "Refusing to publish on ${SERVE_BIND_HOST}; the lab's vLLM server is loopback-only (use an SSH tunnel for remote access)" ;;
   esac
-  if ! is_loopback_host "${SERVE_BIND_HOST}"; then
-    if [[ "${ALLOW_NON_LOOPBACK_BIND}" != "1" ]]; then
-      die "Refusing to publish on ${SERVE_BIND_HOST}; set ALLOW_NON_LOOPBACK_BIND=1 to opt in (still requires API token)"
-    fi
-    info "WARNING: non-loopback bind enabled via ALLOW_NON_LOOPBACK_BIND=1 (${SERVE_BIND_HOST})"
+  if [[ "${SERVE_HOST}" != "127.0.0.1" && "${SERVE_HOST}" != "localhost" ]]; then
+    die "Refusing to serve on ${SERVE_HOST}; loopback only (127.0.0.1)"
   fi
-  [[ -d "${MODEL_DIR}" ]] || die "Model dir missing: ${MODEL_DIR} (run download-model)"
-  info "Starting vLLM compose on ${SERVE_BIND_HOST}:${SERVE_PORT}"
-  export VLLM_IMAGE DGX_LAB_API_TOKEN MODEL_DIR DGX_LAB_ROOT SERVE_BIND_HOST SERVE_PORT
-  export SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-qwen3-8b}"
-  docker compose -f "${COMPOSE_FILE}" up -d
-  info "serve started; logs: docker compose -f ${COMPOSE_FILE} logs -f"
+  # Stop -> compose up (deployments/vllm.compose.yaml + the card's serve: block) -> wait -> smoke.
+  # Pass --no-wait to return right after `docker compose up`, or --timeout <s>.
+  info "Swapping the loopback model server to ${model_id} on ${SERVE_HOST}:${SERVE_PORT}"
+  DGX_LAB_ROOT="${DGX_LAB_ROOT}" dgxlab serve "${model_id}" "$@"
+  info "logs: docker logs -f dgx-lab-vllm"
+}
+
+cmd_stop() {
+  info "Stopping the loopback model server"
+  DGX_LAB_ROOT="${DGX_LAB_ROOT}" dgxlab stop-serving
 }
 
 cmd_smoke() {
+  apply_catalog "${1:-}"
   : "${DGX_LAB_API_TOKEN:?DGX_LAB_API_TOKEN required}"
+  if [[ "${CATALOG_ENGINE:-}" == "jev" ]]; then
+    die "JEV System 1 is scored with the decision runner on rlcd-choice-large / rlcd-noul-large / rlcd-sentiment-large, not smoke chat"
+  fi
+  if [[ "${SERVE_HOST}" != "127.0.0.1" && "${SERVE_HOST}" != "localhost" ]]; then
+    die "Refusing smoke against non-loopback host ${SERVE_HOST}"
+  fi
   info "Smoke chat completion against ${BASE_URL}"
   DGX_LAB_API_TOKEN="${DGX_LAB_API_TOKEN}" BASE_URL="${BASE_URL}" SERVE_HOST="${SERVE_HOST}" \
   ALLOW_REMOTE_SMOKE="${ALLOW_REMOTE_SMOKE:-0}" DGX_LAB_ROOT="${DGX_LAB_ROOT}" py - <<'PY'
@@ -219,12 +265,15 @@ Usage: ./scripts/phase1 <command>
 Copyright (c) 2026 Shashikanth Dhanekula — SPDX-License-Identifier: MIT
 
 Commands:
-  init             Create data root layout, uv sync, API token
-  check-host       Detect OS/arch/CPU/memory/GPU profile (always CLI-ready)
-  download-model   Fetch model weights into \$DGX_LAB_ROOT/models/...
-  admit            Digest-pin + host-requires preflight for VLLM_IMAGE
-  serve            docker compose up (loopback by default, token-gated)
-  smoke            Chat completion smoke test (loopback or https remote)
+  init             Create ~/dgx-lab layout, uv sync (DGX_LAB_EXTRAS), API token
+  check-host       Report whether this host can serve vLLM locally (else use Ollama / endpoints)
+  download-model [id]  Fetch a catalog model at a pinned HF commit. Default qwen3-8b
+  admit            Buildx preflight: digest-pinned VLLM_IMAGE has this host's platform
+  serve [id] [--no-wait] [--timeout s]
+                   Swap the loopback vLLM server to a catalog model (default qwen3-8b,
+                   127.0.0.1:8000, token-gated): stop, up, wait until served, smoke
+  stop             docker compose down for the lab model server
+  smoke [id]       Loopback chat completion smoke test
   lock             Persist admitted digest + model SHA after smoke OK
   run-baseline     Freeze config, golden eval, KPI gates
 
@@ -253,6 +302,7 @@ main() {
     download-model) cmd_download_model "$@";;
     admit) cmd_admit "$@";;
     serve) cmd_serve "$@";;
+    stop) cmd_stop "$@";;
     smoke) cmd_smoke "$@";;
     lock) cmd_lock "$@";;
     run-baseline) cmd_run_baseline "$@";;

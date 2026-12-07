@@ -69,7 +69,7 @@ jobs:
       - name: Test
         run: |
           uv sync --frozen --group dev
-          uv run pytest -q
+          uv run pytest -q -m "not live"
 
       - name: Build
         run: uv build

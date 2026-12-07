@@ -1,0 +1,19 @@
+id: rag-correctness
+kind: json
+description: Compares answer and reference fact by fact. Answer correctness is the F1 of matched, extra and missing facts.
+prompt: |-
+  Compare the answer with the reference answer fact by fact.
+  - matched: facts in the answer that the reference also states
+  - extra: facts in the answer that the reference does not state or that contradict it
+  - missing: facts in the reference that the answer leaves out
+
+  Question:
+  {question}
+
+  Reference answer:
+  {reference}
+
+  Answer:
+  {prediction}
+
+  Reply with only a JSON object: {{"matched": ["..."], "extra": ["..."], "missing": ["..."]}}.

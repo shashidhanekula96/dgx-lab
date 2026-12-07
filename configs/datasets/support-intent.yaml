@@ -1,0 +1,12 @@
+id: support-intent
+name: Support intent
+task: route
+phase: 2
+license: cc0-1.0
+source: hf:Saif7800/customer_qa_dataset
+local_dir: support-intent
+description: Customer-service tickets. Predict the intent label. Same 100,000 shuffled tickets, split 80/10/10.
+splits:
+  train: 80000
+  test: 10000
+  gold: 10000

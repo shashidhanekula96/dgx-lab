@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-"""``dgxlab`` CLI — run | rerun | compare | status | check-endpoint | init-config | credits | check-host."""
+"""``dgxlab`` CLI — doctor | score | serve | train | run | rerun | compare | status | check-endpoint | init-config | credits | check-host."""
 
 from __future__ import annotations
 
@@ -20,9 +20,10 @@ import yaml
 from dgx_lab import API_TOKEN_ENV, AUTHOR, COPYRIGHT, __version__, credits
 from dgx_lab.endpoint import EndpointError, validate_endpoint
 from dgx_lab.evals import DEFAULT_MAX_TOKENS, list_models, run_golden_eval
-from dgx_lab.host import check_host
+from dgx_lab.host import check_host, detect_profile
 from dgx_lab.kpis import evaluate_kpis, load_kpi_config
 from dgx_lab.paths import bundled_default, data_root, ensure_data_layout, load_config, resolve_resource
+from dgx_lab.ports import MODEL_BASE_URL
 from dgx_lab.tracking import (
     compare_runs,
     create_run,
@@ -302,19 +303,222 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+GENERATION_FLAGS = (
+    "temperature",
+    "max_tokens",
+    "top_p",
+    "frequency_penalty",
+    "presence_penalty",
+    "concurrency",
+)
+
+
+def cmd_score(args: argparse.Namespace) -> int:
+    """Score one model on one dataset split, the same call the Pipeline page makes."""
+    import os
+
+    from dgx_lab.pipeline import run_pipeline
+
+    generation = {key: getattr(args, key) for key in GENERATION_FLAGS if getattr(args, key) is not None}
+    if args.thinking is not None:
+        generation["thinking"] = args.thinking == "on"
+    kwargs: dict[str, Any] = {
+        "model_id": args.model,
+        "dataset_id": args.dataset,
+        "split": args.split,
+        "runner": args.runner,
+        "library_id": args.library,
+        "limit": args.limit,
+        "base_url": args.base_url,
+        "token": args.token or os.environ.get("DGX_LAB_API_TOKEN", ""),
+        "generation": generation or None,
+        "system_prompt": args.system_prompt,
+        "prompt_id": args.prompt_id,
+        "judge_model": args.judge_model,
+        "decision_adapter": args.decision_adapter,
+    }
+    result = run_pipeline(**kwargs)
+    print(json.dumps(result, indent=2, default=str))
+    return 0 if result.get("status") == "passed" else 1
+
+
+def _run_job_sync(kind: str, resource: str, fn: Any, params: dict[str, Any]) -> int:
+    from dgx_lab.jobs import submit
+
+    state = submit(kind, resource, fn, params=params, wait=True)
+    for line in state.get("log") or []:
+        print(line)
+    print(json.dumps({k: state.get(k) for k in ("id", "status", "result", "error")}, indent=2, default=str))
+    return 0 if state.get("status") == "succeeded" else 1
+
+
+def cmd_download_model(args: argparse.Namespace) -> int:
+    from dgx_lab.model_server import download_model
+
+    return _run_job_sync(
+        "model-download",
+        f"model:{args.model_id}",
+        lambda job: download_model(args.model_id, job),
+        {"model_id": args.model_id},
+    )
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    from dgx_lab.audit import audit
+    from dgx_lab.model_server import SERVE_RESOURCE, swap_model
+
+    audit("serve", model_id=args.model_id, via="cli")
+    return _run_job_sync(
+        "serve",
+        SERVE_RESOURCE,
+        lambda job: swap_model(args.model_id, job, timeout_s=args.timeout, wait=not args.no_wait),
+        {"model_id": args.model_id, "timeout_s": args.timeout},
+    )
+
+
+def cmd_stop_serving(_args: argparse.Namespace) -> int:
+    from dgx_lab.audit import audit
+    from dgx_lab.model_server import SERVE_RESOURCE, read_serving, stop_serving
+
+    audit("serve.stop", model_id=read_serving().get("model_id"), via="cli")
+    return _run_job_sync("serve-stop", SERVE_RESOURCE, stop_serving, {})
+
+
+def _train_wait(started: dict[str, Any]) -> int:
+    """Block until the run's job ends (the job thread dies with this process). Ctrl-C stops the run so it can be resumed."""
+    import time
+
+    from dgx_lab.jobs import get_job
+    from dgx_lab.training import runner, store
+
+    run_id, job_id = started["run"]["id"], started["job"]["id"]
+    print(json.dumps(started["run"], indent=2, default=str))
+    try:
+        while get_job(job_id)["status"] in {"queued", "running"}:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        runner.cancel(run_id)
+        while get_job(job_id)["status"] in {"queued", "running"}:
+            time.sleep(1.0)
+    final = store.summary(run_id)
+    print(json.dumps(final, indent=2, default=str))
+    return 0 if final["state"] == "succeeded" else 1
+
+
+def _experiment_wait(started: dict[str, Any]) -> int:
+    """Like ``_train_wait`` for an experiment: Ctrl-C stops the current run and cancels the rest."""
+    import time
+
+    from dgx_lab.jobs import get_job
+    from dgx_lab.training import experiment
+
+    exp_id, job_id = started["experiment"]["id"], started["job"]["id"]
+    print(json.dumps(started["experiment"], indent=2, default=str))
+    try:
+        while get_job(job_id)["status"] in {"queued", "running"}:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        experiment.cancel(exp_id)
+        while get_job(job_id)["status"] in {"queued", "running"}:
+            time.sleep(1.0)
+    final = experiment.read(exp_id)
+    print(json.dumps(final, indent=2, default=str))
+    return 0 if final["state"] == "succeeded" else 1
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    """What this machine can run: local vLLM, Ollama, endpoint models; and what to do next."""
+    from dgx_lab.catalog import list_models
+    from dgx_lab.endpoints import ENDPOINT_ENGINES, readiness
+    from dgx_lab.host import host_platform
+
+    report = check_host(probe_docker_gpu=args.probe_docker_gpu)
+    print(f"platform: {host_platform()}")
+    print(report.summary())
+    endpoint_cards = [m for m in list_models() if m.get("engine") in ENDPOINT_ENGINES]
+    if endpoint_cards:
+        print("\nOllama / endpoint models:")
+        for card in endpoint_cards:
+            ready, blocker = readiness(card)
+            print(
+                f"  [{'OK  ' if ready else 'WAIT'}] {card['id']} ({card['engine']}){'' if ready else ': ' + str(blocker)}"
+            )
+    ollama_ok = any(c.name == "ollama" and c.ok for c in report.checks)
+    print("\nNext:")
+    if report.ok:
+        print("  ./scripts/phase1 download-model qwen3-8b && ./scripts/phase1 serve qwen3-8b   # local vLLM")
+    if ollama_ok:
+        print("  Models tab -> Add model -> Ollama, or: dgxlab download-model ollama-qwen3-8b")
+    if not report.ok and not ollama_ok:
+        print(
+            "  No local GPU serving here. Install Ollama (https://ollama.com) or add an OpenAI-compatible endpoint"
+        )
+        print("  on the Models tab (LM Studio, llama.cpp server, a cloud vLLM, OpenAI, OpenRouter).")
+    print("  ./startup.sh   then open http://127.0.0.1:8080")
+    return 0
+
+
+def cmd_train(args: argparse.Namespace) -> int:
+    from dgx_lab.jobs import JobBusy
+    from dgx_lab.training import compare, experiment, runner, store
+    from dgx_lab.training.preflight import rerun_config
+
+    try:
+        if args.action == "compare":
+            print(json.dumps(compare.compare(args.run_ids), indent=2, default=str))
+            return 0
+        if args.action == "clean":
+            print(json.dumps(store.clean_checkpoints(args.run_id, preview=args.preview), indent=2))
+            return 0
+        if args.action == "experiment":
+            body = json.loads(Path(args.config).read_text(encoding="utf-8"))
+            kinds = ("variants", "grid", "seeds", "learning_curve")
+            if not isinstance(
+                body.get("config"), dict
+            ):  # a plain config with variants, grid, seeds or learning_curve beside it
+                body = {
+                    "name": body.get("name"),
+                    "config": {k: v for k, v in body.items() if k not in kinds},
+                    **{k: body[k] for k in kinds if k in body},
+                }
+            return _experiment_wait(experiment.start(body, stop_server=args.stop_server))
+        if args.action == "list":
+            print(json.dumps(store.list_runs(), indent=2, default=str))
+            return 0
+        if args.action == "show":
+            payload = {
+                "summary": store.summary(args.run_id),
+                **store.read_config(args.run_id),
+                "status": store.read_status(args.run_id),
+                "result": store.read_result(args.run_id),
+            }
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
+        if args.action == "resume":
+            return _train_wait(runner.resume(args.run_id, stop_server=args.stop_server))
+        if args.config:
+            raw = json.loads(Path(args.config).read_text(encoding="utf-8"))
+        else:  # --run: the same config again, under a fresh name
+            raw = rerun_config(args.run, ensure_data_layout())
+        return _train_wait(runner.start(raw, stop_server=args.stop_server))
+    except (FileNotFoundError, KeyError, ValueError, JobBusy) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
 def cmd_credits(_args: argparse.Namespace) -> int:
     print(credits(), end="")
     return 0
 
 
 def cmd_check_host(args: argparse.Namespace) -> int:
-    report = check_host(
+    profile = detect_profile(
         probe_docker_gpu=bool(args.probe_docker_gpu),
         preferred_disk_gb=float(args.preferred_disk_gb),
     )
-    print(report.summary())
-    if args.json and report.profile is not None:
-        print(json.dumps(report.profile.to_dict(), indent=2, default=str))
+    print(profile.summary())
+    if args.json:
+        print(json.dumps(profile.to_dict(), indent=2, default=str))
     return 0
 
 
@@ -381,6 +585,89 @@ def build_parser() -> argparse.ArgumentParser:
     p_st.add_argument("run_id", nargs="?", default=None)
     p_st.set_defaults(func=cmd_status)
 
+    p_score = sub.add_parser("score", help="Score a model on a dataset split (same as the Pipeline page)")
+    p_score.add_argument("--model", required=True, help="Catalog model id")
+    p_score.add_argument("--dataset", required=True, help="Catalog dataset id")
+    p_score.add_argument("--split", choices=("gold", "test", "train"), default="gold")
+    p_score.add_argument("--runner", default=None, help="oracle | baseline | endpoint | decision")
+    p_score.add_argument("--library", default=None, help="Scoring library id")
+    p_score.add_argument("--limit", type=int, default=None, help="Row limit; omit for all rows")
+    p_score.add_argument("--temperature", type=float, default=None)
+    p_score.add_argument("--max-tokens", type=int, default=None)
+    p_score.add_argument("--top-p", type=float, default=None)
+    p_score.add_argument("--frequency-penalty", type=float, default=None)
+    p_score.add_argument("--presence-penalty", type=float, default=None)
+    p_score.add_argument(
+        "--thinking", choices=("on", "off"), default=None, help="Reasoning models: thinking on or off"
+    )
+    p_score.add_argument("--concurrency", type=int, default=None, help="Requests in flight during the score")
+    p_score.add_argument("--system-prompt", default=None)
+    p_score.add_argument("--prompt-id", default=None)
+    p_score.add_argument("--judge-model", default=None, help="Served judge for the judge library")
+    p_score.add_argument("--decision-adapter", choices=("auto", "none", "reference-choice"), default="auto")
+    p_score.add_argument("--token", default=None)
+    p_score.add_argument("--base-url", default=MODEL_BASE_URL)
+    p_score.set_defaults(func=cmd_score)
+
+    p_dl = sub.add_parser("download-model", help="Download a catalog model at a pinned HF commit")
+    p_dl.add_argument("model_id")
+    p_dl.set_defaults(func=cmd_download_model)
+
+    p_serve = sub.add_parser("serve", help="Swap the loopback vLLM server to a catalog model")
+    p_serve.add_argument("model_id")
+    p_serve.add_argument("--timeout", type=float, default=None, help="Seconds to wait for the model to load")
+    p_serve.add_argument("--no-wait", action="store_true", help="Return after docker compose up")
+    p_serve.set_defaults(func=cmd_serve)
+
+    p_stop = sub.add_parser("stop-serving", help="Stop the loopback vLLM server")
+    p_stop.set_defaults(func=cmd_stop_serving)
+
+    p_doc = sub.add_parser(
+        "doctor", help="What this machine can run (vLLM, Ollama, endpoints) and what to do next"
+    )
+    p_doc.add_argument(
+        "--probe-docker-gpu",
+        action="store_true",
+        help="Also start a CUDA container to test Docker GPU access",
+    )
+    p_doc.set_defaults(func=cmd_doctor)
+
+    p_train = sub.add_parser(
+        "train", help="Training runs: list | show | start | resume | experiment | compare | clean"
+    )
+    train_sub = p_train.add_subparsers(dest="action", required=True)
+    train_sub.add_parser("list", help="All training runs, newest first")
+    t_show = train_sub.add_parser("show", help="One run: config, status and result")
+    t_show.add_argument("run_id")
+    t_start = train_sub.add_parser("start", help="Start a run from a config file, or again from a past run")
+    source = t_start.add_mutually_exclusive_group(required=True)
+    source.add_argument("--config", type=Path, help="Training config JSON (see docs/lab-schemas.md)")
+    source.add_argument("--run", help="Re-run this run's stored config under a new name")
+    t_start.add_argument("--stop-server", action="store_true", help="Stop the model server to free the GPU")
+    t_resume = train_sub.add_parser(
+        "resume", help="Continue a stopped or interrupted run from its checkpoint"
+    )
+    t_resume.add_argument("run_id")
+    t_resume.add_argument("--stop-server", action="store_true")
+    t_exp = train_sub.add_parser(
+        "experiment",
+        help="Run variants of one config one after another (variants, grid, seeds or learning_curve)",
+    )
+    t_exp.add_argument(
+        "--config",
+        type=Path,
+        required=True,
+        help="Training config JSON with variants, grid, seeds or learning_curve",
+    )
+    t_exp.add_argument("--stop-server", action="store_true")
+    t_compare = train_sub.add_parser(
+        "compare", help="Compare 2 to 6 runs: settings that differ, results, curves"
+    )
+    t_compare.add_argument("run_ids", nargs="+")
+    t_clean = train_sub.add_parser("clean", help="Delete a run's checkpoints except the best one")
+    t_clean.add_argument("run_id")
+    t_clean.add_argument("--preview", action="store_true", help="Only measure what would be freed")
+    p_train.set_defaults(func=cmd_train)
     p_cr = sub.add_parser("credits", help="Print author signature and license credits")
     p_cr.set_defaults(func=cmd_credits)
 

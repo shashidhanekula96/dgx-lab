@@ -1,0 +1,20 @@
+/* Run page: the experiment in progress. Scoped under .live-panel. */
+.live-panel { display: grid; gap: 0.8rem; padding: 0.95rem 1rem; margin-bottom: 1rem; border-color: var(--accent); }
+.live-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.live-panel-head h2 { margin: 0; font-size: 1.1rem; }
+.live-panel-head p { margin: 0.2rem 0 0; font-size: 0.86rem; }
+.live-bar { display: grid; gap: 0.3rem; font-size: 0.86rem; color: var(--muted); }
+.live-bar progress { width: 100%; height: 0.55rem; }
+.live-line { margin: 0; font-size: 0.88rem; }
+.live-line b { margin-right: 0.5rem; color: var(--muted); font-weight: 500; }
+.live-panel .live-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; }
+.live-panel .live-trail { width: 100%; height: 2rem; }
+.live-panel .live-trail path { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.live-panel .live-why { margin: 0; padding: 0.5rem 0.7rem; border-left: 3px solid var(--accent); background: rgba(198, 245, 78, 0.05); font-size: 0.88rem; }
+.live-panel .live-recent { width: 100%; font-size: 0.84rem; }
+.live-panel .live-recent caption { text-align: left; color: var(--muted); padding-bottom: 0.3rem; }
+.live-panel .live-recent td { vertical-align: top; }
+.live-panel .live-input { max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-panel .live-ok { color: var(--ok, #7bd88f); }
+.live-panel .live-miss { color: var(--bad, #ff7b72); }
+.live-panel .num { text-align: right; font-variant-numeric: tabular-nums; }

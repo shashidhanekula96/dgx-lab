@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Pull open-source train/test/gold slices into ~/dgx-lab/datasets.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+cd "${ROOT}"
+if [[ "${1:-}" == "--id" ]]; then
+  uv run python -c "import sys; from dgx_lab.dataset_builder import build_dataset; print(build_dataset(sys.argv[1]))" "${2:?dataset id}"
+else
+  uv run python -m dgx_lab.corpus "$@"
+fi

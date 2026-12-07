@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Unit tests for the lab. Live Laya scoring is opt-in: DGX_LAB_LIVE=1 ./scripts/lab-test -m live
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="${HOME}/.local/bin:${PATH}"
+cd "${ROOT}"
+if [[ -x .venv/bin/pytest ]]; then
+  exec .venv/bin/pytest -q "$@"
+fi
+exec uv run pytest -q "$@"

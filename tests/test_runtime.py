@@ -132,6 +132,29 @@ def test_lock_requires_smoke(tmp_path: Path, monkeypatch):
     assert (records / "runtime.lock.json").exists()
 
 
+def test_single_arch_manifest_accepts_local_arm64():
+    from dgx_lab.runtime import buildx_arm64_preflight
+
+    class Proc:
+        def __init__(self, stdout: str) -> None:
+            self.returncode = 0
+            self.stdout = stdout
+            self.stderr = ""
+
+    def fake_run(cmd, **kwargs):
+        del kwargs
+        if "imagetools" in cmd:
+            return Proc(
+                "Name: vllm/vllm-openai@sha256:abc\nMediaType: application/vnd.docker.distribution.manifest.v2+json\n"
+            )
+        return Proc("linux/arm64\n")
+
+    image = "vllm/vllm-openai@sha256:" + ("d" * 64)
+    with patch("dgx_lab.runtime.subprocess.run", fake_run):
+        record = buildx_arm64_preflight(image)
+    assert record["arm64"] is True
+
+
 def test_admit_image_mismatch(tmp_path: Path, monkeypatch):
     from dgx_lab.runtime import admit_candidate
 
@@ -160,6 +183,16 @@ def test_admit_rejects_spark_requires_on_x86(tmp_path: Path, monkeypatch):
     from dgx_lab.runtime import admit_candidate
 
     monkeypatch.setenv("DGX_LAB_ROOT", str(tmp_path))
+    import dgx_lab.host as host_mod
+
+    real_detect = host_mod.detect_profile
+
+    def x86_profile(**kwargs):
+        profile = real_detect(**kwargs)
+        profile.arch, profile.nvidia_smi = "x86_64", False
+        return profile
+
+    monkeypatch.setattr(host_mod, "detect_profile", x86_profile)
     digest = "sha256:" + ("d" * 64)
     cfg = tmp_path / "cand.yaml"
     cfg.write_text(

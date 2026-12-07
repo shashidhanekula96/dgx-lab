@@ -1,0 +1,17 @@
+id: rag-recall
+kind: json
+description: Splits the reference answer into statements and marks which the contexts support. Context recall is supported over total.
+prompt: |-
+  Split the reference answer into short standalone statements. For each, decide whether the numbered contexts
+  contain the information needed to state it.
+
+  Question:
+  {question}
+
+  Reference answer:
+  {reference}
+
+  Contexts:
+  {contexts}
+
+  Reply with only a JSON object: {{"statements": [{{"text": "<statement>", "attributed": true|false}}, ...]}}.

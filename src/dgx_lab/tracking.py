@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import shutil
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ import yaml
 
 from dgx_lab import OPERATOR_ENV
 from dgx_lab.host import detect_profile
-from dgx_lab.paths import data_root, ensure_data_layout, load_config
+from dgx_lab.paths import assert_under, data_root, ensure_data_layout, load_config
 
 RUN_ID_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}$")
 
@@ -161,6 +162,18 @@ def update_run_status(
         write_json(dest / "metrics.json", metrics)
 
 
+def delete_run(run_id: str, *, root: Path | None = None, preview: bool = False) -> dict[str, Any]:
+    dest = run_dir(run_id, root)
+    if not dest.exists():
+        raise FileNotFoundError(f"Unknown run: {run_id}")
+    dest = assert_under(dest, records_dir(root) / "runs")
+    paths = [str(dest)]
+    if preview:
+        return {"deleted": False, "preview": True, "paths": paths}
+    shutil.rmtree(dest)
+    return {"deleted": True, "paths": paths}
+
+
 def list_runs(root: Path | None = None) -> list[dict[str, Any]]:
     base = records_dir(root) / "runs"
     if not base.exists():
@@ -168,8 +181,20 @@ def list_runs(root: Path | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for child in sorted(base.iterdir(), reverse=True):
         meta_path = child / "meta.json"
-        if meta_path.exists():
-            out.append(read_json(meta_path))
+        if not meta_path.exists():
+            continue
+        meta = read_json(meta_path)
+        if not isinstance(meta, dict):
+            continue
+        metrics_path = child / "metrics.json"
+        if metrics_path.exists():
+            metrics = read_json(metrics_path)
+            if isinstance(metrics, dict):
+                meta["primary"] = metrics.get("primary")
+                meta["primary_value"] = metrics.get("primary_value")
+                meta["n"] = metrics.get("n")
+                meta["mean_latency_ms"] = metrics.get("mean_latency_ms")
+        out.append(meta)
     return out
 
 
@@ -196,6 +221,109 @@ def read_lock_record(
     return read_json(dest)
 
 
+def row_limit_value(record: dict[str, Any]) -> int | None:
+    """None means the whole split. Missing and ``all`` are the same as None."""
+    if "row_limit" not in record:
+        return None
+    value = record.get("row_limit")
+    if value in (None, "", "all"):
+        return None
+    return int(value)
+
+
+def provenance(meta: dict[str, Any], metrics: dict[str, Any] | None) -> dict[str, Any]:
+    metrics = metrics or {}
+    if "row_limit" not in meta and "row_limit" not in metrics:
+        limit = None
+    else:
+        limit = row_limit_value({"row_limit": meta["row_limit"]} if "row_limit" in meta else metrics)
+    return {
+        "dataset_id": meta.get("dataset_id") or metrics.get("dataset_id"),
+        "split": meta.get("split") or metrics.get("split"),
+        "task": meta.get("task") or metrics.get("task"),
+        "library_id": meta.get("library_id") or metrics.get("library_id"),
+        "dataset_sha256": meta.get("dataset_sha256") or metrics.get("dataset_sha256"),
+        "row_limit": limit,
+    }
+
+
+def comparable_pair(left: dict[str, Any], right: dict[str, Any]) -> tuple[bool, str]:
+    labels = {
+        "dataset_id": "dataset",
+        "split": "split",
+        "task": "task",
+        "library_id": "library",
+        "dataset_sha256": "file hash",
+    }
+    for key, label in labels.items():
+        if not left.get(key) or not right.get(key):
+            return False, f"missing {label}"
+        if left[key] != right[key]:
+            return False, f"{label} differs"
+    if row_limit_value(left) != row_limit_value(right):
+        return False, "row limit differs"
+    return True, "same dataset, split, task, library, file hash, and row limit"
+
+
+def _clip(value: Any, limit: int = 280) -> str:
+    text = str(value or "")
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "…"
+
+
+def _disagreement(left: dict[str, Any], right: dict[str, Any]) -> dict[str, str]:
+    return {
+        "id": str(left.get("id") or ""),
+        "prompt": _clip(left.get("prompt")),
+        "reference": _clip(left.get("reference")),
+        "left_prediction": _clip(left.get("prediction")),
+        "right_prediction": _clip(right.get("prediction")),
+    }
+
+
+def paired_outcomes(left_cases: list[dict[str, Any]], right_cases: list[dict[str, Any]]) -> dict[str, Any]:
+    right_by_id = {str(case.get("id")): case for case in right_cases}
+    win = loss = tie = shared = 0
+    left_only: list[dict[str, str]] = []
+    right_only: list[dict[str, str]] = []
+    for case in left_cases:
+        other = right_by_id.get(str(case.get("id")))
+        if other is None:
+            continue
+        shared += 1
+        left_ok = bool(case.get("ok"))
+        right_ok = bool(other.get("ok"))
+        if left_ok == right_ok:
+            tie += 1
+        elif left_ok:
+            win += 1
+            if len(left_only) < 25:
+                left_only.append(_disagreement(case, other))
+        else:
+            loss += 1
+            if len(right_only) < 25:
+                right_only.append(_disagreement(case, other))
+    return {
+        "shared": shared,
+        "win": win,
+        "loss": loss,
+        "tie": tie,
+        "left_only": left_only,
+        "right_only": right_only,
+    }
+
+
+def load_cases(run_path: Path) -> list[dict[str, Any]]:
+    path = run_path / "cases.json"
+    if not path.exists():
+        return []
+    data = read_json(path)
+    if not isinstance(data, list):
+        return []
+    return data
+
+
 def compare_runs(
     left_id: str,
     right_id: str,
@@ -208,9 +336,16 @@ def compare_runs(
     right_m = _maybe_metrics(right["path"])
     cfg_diff = _dict_diff(left["config"], right["config"])
     metrics_diff = _dict_diff(left_m or {}, right_m or {})
+    ok, reason = comparable_pair(provenance(left["meta"], left_m), provenance(right["meta"], right_m))
+    paired = None
+    if ok:
+        paired = paired_outcomes(load_cases(left["path"]), load_cases(right["path"]))
     return {
         "left": left_id,
         "right": right_id,
+        "comparable": ok,
+        "compare_reason": reason,
+        "paired": paired,
         "config_diff": cfg_diff,
         "metrics_diff": metrics_diff,
         "left_metrics": left_m,
@@ -221,8 +356,11 @@ def compare_runs(
 
 
 def write_json(path: Path, data: Any) -> None:
+    """Write atomically, so a reader in another thread or process never sees a half-written file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def read_json(path: Path) -> Any:

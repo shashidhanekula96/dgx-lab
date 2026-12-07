@@ -26,8 +26,41 @@ htmlcov/
 .vscode/
 *.swp
 
-# Local lab data (lives under ~/dgx-lab, but ignore if symlinked into the repo).
-# Anchored with / so they never hide source folders deeper in the tree.
+# Local lab data (lives under ~/dgx-lab, but ignore if symlinked)
+dgx-lab/
+records/
+logs/
+models/
+!configs/models/
+!configs/models/**
+!web/src/pages/models/
+!web/src/pages/models/**
+datasets/
+!configs/datasets/
+!configs/datasets/**
+adapters/
+evals/results/
+
+node_modules/
+web/dist/
+web/node_modules/
+*.log
+
+# Claude Code agent worktrees
+.claude/worktrees/
+
+# Local agent / cloud tool state (never publish)
+.aws/
+.codex/
+.cursor/
+.agents/
+.claude/
+
+# Stray screenshots at the repo root (docs images live in docs/img/)
+/*.png
+lab-data/
+
+# From the 0.2.x CLI repo
 /dgx-lab/
 /records/
 /logs/
@@ -36,14 +69,9 @@ htmlcov/
 /adapters/
 /evals/results/
 .api_token
-
-# Model weights: never commit, even by accident
 *.gguf
 *.safetensors
 *.pt
 *.pth
 *.onnx
 dgx-lab.yaml
-
-# uv / lock noise (keep uv.lock if present)
-*.log

@@ -1,0 +1,29 @@
+# Editable pytest matrix. Keep the cross product small with --model/--dataset
+# selectors when iterating on a single runner or task.
+models:
+  - jev-9b
+  - qwen3-8b
+  - deepseek-r1-qwen-7b
+  - laya
+  - laya-snake
+  - laya-bitext
+
+datasets:
+  - bitext-category
+  - courier
+  - dbpedia-14
+  - instruct-checks
+  - rlcd-choice-large
+  - rlcd-noul-large
+  - rlcd-sentiment-large
+  - snake
+  - squad-v2
+  - support-category
+  - support-csat
+  - support-intent
+  - support-sentiment
+  - tool-calls
+
+split: gold
+limit: 3
+decision_adapter: auto

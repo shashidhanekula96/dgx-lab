@@ -1,0 +1,56 @@
+.run-title small { display: block; margin-top: .2rem; font-weight: 400; }
+.back-link { font-size: .8rem; }
+.head-actions { display: flex; gap: .5rem; align-items: center; }
+.kv { width: 100%; }
+.kv td:first-child { color: var(--muted); width: 14rem; }
+.copy-block { position: relative; }
+.copy-block .btn { position: absolute; top: .5rem; right: .5rem; }
+.copy-block pre { white-space: pre-wrap; word-break: break-all; padding-right: 5rem; }
+.link-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Runs table (also on Overview) */
+.run-settings-cell { display: block; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.82rem; }
+.run-nowrap { white-space: nowrap; }
+
+/* Run detail */
+.run-detail { min-width: 0; }
+.run-detail .run-title small { display: block; margin-top: 0.2rem; font-weight: 400; }
+.run-detail .panel.pad { padding: 0.8rem 0.95rem; }
+.run-detail .gap-top { margin-top: 0.75rem; }
+.run-detail .two-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.1rem; }
+.run-detail .section.sub { margin-top: 0.7rem; }
+.run-detail .section h3 { margin: 0 0 0.35rem; font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+.run-detail .copy-block pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 0.82rem; max-height: 14rem; }
+.run-detail .caption { margin: 0.4rem 0 0; font-size: 0.82rem; }
+.run-detail .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.run-detail .preview-cell { display: block; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-detail .kv td:first-child { width: 11rem; }
+.run-detail .kv td { overflow-wrap: anywhere; }
+
+.run-detail .verdict { padding: 1rem 1.15rem; display: grid; gap: 0.5rem; }
+.run-detail .verdict-value { font-size: 1.9rem; font-weight: 650; letter-spacing: -0.03em; }
+.run-detail .verdict-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; font-size: 0.9rem; }
+.run-detail .verdict-summary { margin: 0; color: var(--muted); }
+.run-detail .run-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.9rem; }
+.run-detail .run-card { display: block; padding: 0.85rem 1rem; color: var(--text); }
+.run-detail .run-card:hover { border-color: var(--accent); }
+.run-detail .run-card h2 { margin: 0 0 0.45rem; font-size: 0.95rem; }
+.run-detail .run-card p { margin: 0 0 0.35rem; font-size: 0.88rem; overflow-wrap: anywhere; }
+.run-detail .diag-warn { color: var(--warn); }
+
+.run-detail .diagnosis { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.4rem; }
+.run-detail .diagnosis li { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.run-detail .diagnosis li.diag-warn { border-color: rgba(226, 177, 90, 0.4); color: var(--text); }
+.run-detail .diagnosis .pill { flex: none; }
+
+.run-detail .rank { list-style: none; margin: 0; display: grid; gap: 0.15rem; padding: 0.5rem 0.85rem; }
+.run-detail .rank li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(4rem, 1fr) 3rem; align-items: center; gap: 0.7rem; padding: 0.3rem 0; }
+.run-detail .rank-name { font-size: 0.88rem; overflow-wrap: anywhere; }
+.run-detail .rank-bar { height: 0.5rem; border-radius: 4px; background: var(--bg); overflow: hidden; }
+.run-detail .rank-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--fail); opacity: 0.8; }
+.run-detail .rank .mono { text-align: right; }
+
+@media (max-width: 1000px) {
+  .run-detail .two-up, .run-detail .run-cards { grid-template-columns: 1fr; }
+}
+.run-dataset-cell { display: block; max-width: 7.5rem; overflow-wrap: anywhere; }

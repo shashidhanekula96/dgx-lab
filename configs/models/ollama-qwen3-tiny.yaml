@@ -1,0 +1,17 @@
+id: ollama-qwen3-tiny
+name: Qwen3 0.6B (Ollama)
+repo: Qwen/Qwen3-0.6B
+family: qwen
+modality: text
+role: serve
+params_b: 0.6
+alignment: hybrid
+engine: ollama
+reasoning: true
+served_name: qwen3:0.6b
+license: apache-2.0
+notes: >
+  Tiny starter model (~0.5 GB) that runs on any laptop CPU. Good for trying the lab end to end
+  before downloading anything bigger.
+endpoint:
+  model: qwen3:0.6b
