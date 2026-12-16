@@ -81,8 +81,7 @@ export function ArenasPage() {
       .then((modelData) => {
         setModels(modelData.models)
         const real = modelData.models.filter((item) => item.interface !== 'control')
-        const preferred = real.find((item) => item.id === 'qwen3-8b' && item.serving)
-          ?? real.find((item) => item.serving)
+        const preferred = real.find((item) => item.serving)
           ?? modelData.models.find((item) => item.serving)
           ?? real[0]
           ?? modelData.models[0]

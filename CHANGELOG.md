@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Documentation reorganised into Get started, Guides, Concepts and Reference (CLI, configuration, metrics, REST API),
+  with a troubleshooting page.
+- No model, dataset or hardware is assumed by default: `scripts/phase1` commands and the arena and smoke APIs need an
+  explicit model id, the vLLM runtime candidates are named per platform (`vllm-arm64.yaml`, `vllm-amd64.yaml`), and
+  training skips the memory check instead of assuming a GPU size when memory can't be read.
+- `./startup.sh` no longer installs the `decision` extra (PyTorch, ~2 GB) just because an NVIDIA GPU is present; set
+  `DGX_LAB_EXTRAS` to opt in. The base install is 37 packages instead of 74 and skips about 1 GB of PyTorch and CUDA
+  downloads.
+- README and docs link the public repository, list the three ways to run models side by side, and document
+  `DGX_LAB_IMPORT_DIRS`.
+
+### Security
+
+- Dependency updates that clear all open Dependabot alerts: Pillow 13.0, filelock 4.6, certifi 2026.11.20, setuptools
+  84.2; in the web UI react-router 7.18.7, vite 8.4.4, source-map-js 1.3.
+
+### Fixed
+
+- The Arena's "GPU busy" check read the default lab folder instead of the current one.
+
 ## [0.3.0] - 2026-12-05
 
 The full lab: a local UI for downloading or connecting models, running model × dataset benchmarks, ranking them on a

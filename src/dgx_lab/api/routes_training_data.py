@@ -1,4 +1,4 @@
-"""Training data: find issues in the rows a run would learn from, and preview the fixes. See docs/lab-schemas.md."""
+"""Training data: find issues in the rows a run would learn from, and preview the fixes. See docs/reference/schemas.md."""
 
 from __future__ import annotations
 

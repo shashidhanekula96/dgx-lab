@@ -286,7 +286,7 @@ def test_phase1_serve_rejects_glob_lookalike_bind(host, tmp_path):
         "SERVE_BIND_HOST": host,
     }
     proc = subprocess.run(
-        ["bash", str(REPO_ROOT / "scripts" / "phase1"), "serve"],
+        ["bash", str(REPO_ROOT / "scripts" / "phase1"), "serve", "qwen3-8b"],
         capture_output=True,
         text=True,
         env=env,

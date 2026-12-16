@@ -48,7 +48,7 @@ def test_assert_loopback_only():
 
 def test_smoke_rejects_plain_http_remote():
     with pytest.raises(AdmitError):
-        smoke_chat(base_url="http://192.168.1.1:8000", token="x", bind_host="127.0.0.1")
+        smoke_chat(base_url="http://192.168.1.1:8000", token="x", model="test-model", bind_host="127.0.0.1")
 
 
 def test_smoke_ok_mocked():
@@ -72,7 +72,7 @@ def test_smoke_ok_mocked():
             return FakeResp()
 
     with patch("dgx_lab.runtime.httpx.Client", FakeClient):
-        result = smoke_chat(token="secret", bind_host="127.0.0.1")
+        result = smoke_chat(token="secret", model="test-model", bind_host="127.0.0.1")
     assert result["ok"] is True
 
 
@@ -100,6 +100,7 @@ def test_smoke_https_remote_mocked():
         result = smoke_chat(
             base_url="https://cluster.example/v1",
             token="secret",
+            model="test-model",
             bind_host="127.0.0.1",
             allow_remote=True,
         )

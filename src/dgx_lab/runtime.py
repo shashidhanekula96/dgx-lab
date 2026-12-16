@@ -96,7 +96,7 @@ def buildx_platform_preflight(image: str, platform: str | None = None) -> dict[s
 
 
 def buildx_arm64_preflight(image: str) -> dict[str, Any]:
-    """The DGX Spark preflight: require linux/arm64."""
+    """Preflight for linux/arm64 hosts."""
     return buildx_platform_preflight(image, "linux/arm64")
 
 
@@ -217,7 +217,7 @@ def smoke_chat(
     *,
     base_url: str = MODEL_BASE_URL,
     token: str | None = None,
-    model: str = "qwen3-8b",
+    model: str,
     timeout: float = 120.0,
     bind_host: str = "127.0.0.1",
     allow_remote: bool = False,
@@ -286,6 +286,17 @@ def model_tree_digest(model_dir: Path) -> str:
     return hashlib.sha256(blob).hexdigest()
 
 
+def _served_model_dir(root: Path) -> Path:
+    """Weights folder of the model the lab's vLLM server is serving now."""
+    from dgx_lab.catalog import model_by_id
+    from dgx_lab.model_server import read_serving
+
+    model_id = read_serving(root).get("model_id")
+    if not model_id:
+        raise AdmitError("No model is being served; serve one first or pass model_dir")
+    return Path(str(model_by_id(str(model_id), lab_root=root)["local_dir"]))
+
+
 def lock_runtime(
     *,
     root: Path | None = None,
@@ -312,7 +323,8 @@ def lock_runtime(
         if not smoke_result or not smoke_result.get("ok"):
             raise AdmitError("Refusing lock: smoke has not passed on this box")
 
-    model_dir = model_dir or (root / "models" / "qwen3-8b")
+    if model_dir is None:
+        model_dir = _served_model_dir(root)
     model_sha = model_tree_digest(model_dir) if model_dir.exists() else None
     if model_sha is None:
         raise AdmitError(f"Model directory missing for lock: {model_dir}")
@@ -333,7 +345,7 @@ def lock_runtime(
         "locked": True,
         "compatibility_claim": (
             "Smoke passed on this host for the locked digest+model. "
-            "sm_121 / Qwen3-8B production claims remain operator-owned."
+            "Production claims for other GPUs or models remain operator-owned."
         ),
     }
     path = write_lock_record(payload, root=root)

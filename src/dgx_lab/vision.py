@@ -44,7 +44,7 @@ DEFAULT_DOWNSTREAM_PROMPT = "Use this visual state to answer the task:\n{state}"
 VISION_MAX_TOKENS = 1024
 # vLLM batches concurrent requests; one at a time leaves most of the GPU idle.
 VISION_CONCURRENCY = 8
-# Qwen2.5-VL spends one token per 28x28 patch. About 1M pixels is 1280 image tokens, which leaves room in the
+# Vision-language models such as Qwen2.5-VL spend one token per 28x28 patch. About 1M pixels is 1280 image tokens, which leaves room in the
 # 8192-token context for the prompt and the answer. The processor's own cap (12.8M pixels) does not fit.
 MAX_IMAGE_PIXELS = 1280 * 28 * 28
 _FINISHED = {"interrupted", "cancelled", "failed", "succeeded"}

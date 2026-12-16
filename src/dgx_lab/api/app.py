@@ -21,7 +21,7 @@ def repo_root() -> Path:
 def create_app(*, serve_frontend: bool = True) -> FastAPI:
     app = FastAPI(
         title="DGX Lab",
-        description="Local experiment control plane for NVIDIA DGX Spark",
+        description="Local benchmark, eval and fine-tuning lab for open LLMs",
         version=__version__,
     )
     app.add_middleware(

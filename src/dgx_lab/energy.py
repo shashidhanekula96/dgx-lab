@@ -60,7 +60,7 @@ def _run(cmd: list[str]) -> str | None:
 
 
 def query_gpu(run: Callable[[list[str]], str | None] = _run) -> Sample:
-    """One (power W, memory MiB) reading. GB10 unified memory falls back to compute-app usage."""
+    """One (power W, memory MiB) reading. Unified-memory GPUs fall back to compute-app usage."""
     if shutil.which("nvidia-smi") is None:
         return None, None
     out = run(_GPU_QUERY)

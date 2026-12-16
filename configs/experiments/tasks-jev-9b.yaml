@@ -4,7 +4,7 @@ name: tasks-jev-9b
 description: RLCD JEV-9B System 1 on rlcd-choice-large gold (100 rows). Requires the jev-decision LoRA on loopback.
 
 runtime:
-  candidate: configs/runtime-candidates/qwen3-8b-spark.yaml
+  candidate: configs/runtime-candidates/vllm-arm64.yaml
 
 model:
   repo: autotrust/JEV-9B

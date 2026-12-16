@@ -1,4 +1,6 @@
-# Lab architecture
+# Architecture
+
+This page is for contributors. It shows how the parts of the lab fit together. For how to use the lab, start at the [docs index](README.md).
 
 ```mermaid
 flowchart LR
@@ -17,46 +19,9 @@ flowchart LR
   JOBS -->|downloads| HF[Hugging Face, Ollama library]
 ```
 
-The same picture in layers:
+## Where model calls go
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  Frontend (web/): Overview · Models · Datasets · Prompts ·        │
-│  Benchmarks · Quick run · Arena · Leaderboard · Runs · Train      │
-└────────────────────────────┬─────────────────────────────────────┘
-                             │ /api/*  (127.0.0.1 only)
-┌────────────────────────────▼─────────────────────────────────────┐
-│  API (src/dgx_lab/api/): one router per area                      │
-│  routes_{datasets,models,pipeline,compare,runs,jobs}.py + routes  │
-└───────────────┬───────────────────────────┬──────────────────────┘
-                │ long work                 │ reads
-┌───────────────▼──────────────┐  ┌─────────▼────────────────────────┐
-│ jobs.py (threads, on-disk     │  │ matrix · requirements ·          │
-│ state, one job per resource)  │  │ significance · report · insights │
-│ dataset build · download ·    │  └──────────────────────────────────┘
-│ serve swap · pipeline · sweep │
-└──────┬───────────────┬────────┘
-       │               │
-  dataset_builder   model_server ── docker compose ── vLLM 127.0.0.1:8000
-  checks            (one model at a time; swap = stop → up → wait → smoke)
-                    endpoints.py ── Ollama (no swap) · OpenAI-compatible URLs (no swap)
-       │               │
-  pipeline.py: prompt template → predict (endpoint | decision | oracle | baseline)
-              → score (library) → judge (optional) → KPI gates → run record
-       │
-  ~/dgx-lab/  datasets · models · records/runs · jobs · serving.json · audit.jsonl
-```
-
-## Model backends
-
-`src/dgx_lab/endpoints.py` decides where each model's chat calls go, from its card's `engine`:
-
-| Engine | Where it runs | Swap | Download |
-|---|---|---|---|
-| `vllm`, `jev` | The lab's own vLLM container on 127.0.0.1:8000, image pinned per platform (`configs/runtime-candidates/`) | yes, one at a time | Hugging Face snapshot at a pinned commit |
-| `ollama` | `OLLAMA_HOST` (default 127.0.0.1:11434), `/v1/chat/completions` | no | `ollama pull` streamed into the job |
-| `openai` | `endpoint.base_url`: LM Studio, llama.cpp, a vLLM/TGI cluster, OpenAI, OpenRouter | no | none |
-| `laya` | in-process decision head | no | Hugging Face |
+`src/dgx_lab/endpoints.py` resolves each card's `engine` to a base URL: the lab's vLLM container (`vllm`, `jev`, one model at a time), `OLLAMA_HOST` (`ollama`), the card's `endpoint.base_url` (`openai`), or an in-process decision head (`laya`).
 
 Policy: loopback (and `DGX_LAB_TRUSTED_HOSTS`, for Docker) is always allowed; any other host needs `allow_remote: true`
 on the card and https (or `insecure_http: true`). Keys come from the env var `endpoint.api_key_env` names. vLLM-only
@@ -100,9 +65,7 @@ page report which backends the host supports (`host.py`).
 | `endpoint` / `evals` | Command-line harness: URL and token rules, `check-endpoint`, golden eval with reasoning split |
 | `cli` | `dgxlab doctor\|score\|status\|compare\|serve\|stop-serving\|download-model\|train\|run\|rerun\|check-endpoint\|init-config\|check-host\|credits` |
 
-The frozen config shapes and file ownership are in [lab schemas](lab-schemas.md).
-
-The ML reading order is [explainer](explainer.md), then [datasets and tasks](datasets-and-tasks.md), then [evaluation and KPIs](evaluation-and-kpis.md).
+The frozen config shapes and file ownership are in [Schemas](reference/schemas.md).
 
 ## Vision to decision compound experiment
 
@@ -115,7 +78,7 @@ flowchart LR
   HF[Hugging Face image dataset] --> INGEST[Image source reader]
   LOCAL[Local folder + optional manifest] --> INGEST
   JOB --> INGEST
-  INGEST --> VISION[Qwen2.5-VL serving stage]
+  INGEST --> VISION[Vision model serving stage]
   VISION -->|image payload to 127.0.0.1 only| VLLM[Single digest-pinned vLLM container for this platform]
   VLLM --> STATE[JSON state + text rendering + row status]
   STATE --> PROV[Experiment manifest: source/split hashes, model revision, prompt/schema hash, settings]
@@ -128,7 +91,7 @@ flowchart LR
   CHILD -->|no reference| PRED[Prediction-only; no KPI score]
 ```
 
-Qwen2.5-VL must pass the `POST /api/vision/smoke` check using a local sample on this host's platform (`linux/arm64` or `linux/amd64`). The check records the downloaded model revision and pinned image digest. The model server refuses vision serving until that exact revision and image pass; changing either requires a new smoke run. Install the optional image-dataset dependency with `uv sync --extra vision` to ingest Hugging Face datasets (`HF_TOKEN` is used for private sources).
+A vision model (a card with `modality: vision`) must pass the `POST /api/vision/smoke` check using a local sample on this host's platform (`linux/arm64` or `linux/amd64`). The check records the downloaded model revision and pinned image digest. The model server refuses vision serving until that exact revision and image pass; changing either requires a new smoke run. Install the optional image-dataset dependency with `uv sync --extra vision` to ingest Hugging Face datasets (`HF_TOKEN` is used for private sources).
 
 ## Benchmarks (eval suites)
 
@@ -148,26 +111,7 @@ flowchart LR
   GATES --> SUITE[eval-suites/id/suite.json matrix]
 ```
 
-Libraries that need no judge (tool calls, multiple choice) finish in the first phase. RAG metrics are computed natively in `rag_metrics.py` with no ragas dependency. The schemas are in [lab schemas](lab-schemas.md#eval-suites-frozen-contract).
-
-## Operator entrypoints
-
-| Script | Purpose |
-|--------|---------|
-| `./startup.sh` | First run: install, build the UI, prepare the lab root, start the server |
-| `uv run dgxlab doctor` | What this machine can run, and what to do next |
-| `./scripts/lab-server` | API (+ built UI) on `DGX_LAB_API_PORT` (default `8080`) |
-| `./scripts/lab-ui` | Vite dev UI on `DGX_LAB_UI_PORT` (default `5173`), proxies `/api` to the API port |
-| Model serving | vLLM models use `DGX_LAB_MODEL_BASE_URL` (default `http://127.0.0.1:8000`), one deployment at a time; Ollama uses `OLLAMA_HOST`; endpoint cards use their own `endpoint.base_url` |
-| `docker compose up` | The lab in a container, for Ollama and endpoint models (no local vLLM serving) |
-| `./scripts/phase1` | Runtime lifecycle: `download-model`, `serve` (swap), `stop`, `smoke`, `lock`. Calls the same Python as the UI |
-| `uv run dgxlab …` | CLI registry / eval |
-
-Do not bind the API and vLLM to the same port: they are separate services. Configure API/UI routing with `DGX_LAB_API_PORT` and `DGX_LAB_UI_PORT`; configure the shared model endpoint with `DGX_LAB_MODEL_PORT` or `DGX_LAB_MODEL_BASE_URL`. Set `PLAYWRIGHT_BASE_URL` when running browser tests against a non-default UI origin.
-
-## Experiment YAML
-
-Legacy: experiments use an `extends` overlay (`configs/experiments/baseline-qwen3-8b.yaml` → `base.yaml`). Freezing a run does **not** require a live model — only `--execute` / phase1 baseline needs the server.
+Libraries that need no judge (tool calls, multiple choice) finish in the first phase. RAG metrics are computed natively in `rag_metrics.py` with no ragas dependency. The schemas are in [Schemas](reference/schemas.md#eval-suites-frozen-contract).
 
 ## Live view of a running score
 
@@ -179,4 +123,4 @@ strip with a Details link. Decision and Perfect-answer/baseline runs report coun
 
 ## Training
 
-`src/dgx_lab/training/` holds the config schema, run store, worker subprocess, trainers (`laya`, `lora`, shared step loop in `trainers/common.py`), preflight and registration. `api/routes_training.py` serves `/api/training/*`; the Train tab is `web/src/pages/train/`. A run is a folder under `<lab>/training/`; training holds the `gpu` job resource so it never overlaps serving or scoring. See `docs/training.md`.
+`src/dgx_lab/training/` holds the config schema, run store, worker subprocess, trainers (`laya`, `lora`, shared step loop in `trainers/common.py`), preflight and registration. `api/routes_training.py` serves `/api/training/*`; the Train tab is `web/src/pages/train/`. A run is a folder under `<lab>/training/`; training holds the `gpu` job resource so it never overlaps serving or scoring. See [Training](guides/training.md).

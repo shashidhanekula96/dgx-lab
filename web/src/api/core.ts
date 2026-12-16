@@ -44,7 +44,7 @@ export type Monitor = {
   runtime: {
     locked: boolean
     model_present: boolean
-    model_dir: string
+    model_dir: string | null
     lock?: Record<string, unknown> | null
     smoke?: Record<string, unknown> | null
     admit?: Record<string, unknown> | null

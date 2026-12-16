@@ -194,7 +194,7 @@ def _laya_gpu_blocker(lab: Path) -> str | None:
         return "A model score is starting or using the GPU; wait before playing a Laya model"
     from dgx_lab.pipeline import pipeline_progress
 
-    progress = pipeline_progress()
+    progress = pipeline_progress(lab)
     if progress.get("active"):
         return "A model score is using the GPU; wait before playing a Laya model"
     return None
