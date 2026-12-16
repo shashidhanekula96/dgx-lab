@@ -16,6 +16,15 @@ All notable changes to this project will be documented in this file.
 - README and docs link the public repository, list the three ways to run models side by side, and document
   `DGX_LAB_IMPORT_DIRS`.
 
+### Security
+
+- Dependency updates that clear all open Dependabot alerts: Pillow 13.0, filelock 4.6, certifi 2026.11.20, setuptools
+  84.2; in the web UI react-router 7.18.7, vite 8.4.4, source-map-js 1.3.
+
+### Fixed
+
+- The Arena's "GPU busy" check read the default lab folder instead of the current one.
+
 ## [0.3.0] - 2026-12-05
 
 The full lab: a local UI for downloading or connecting models, running model × dataset benchmarks, ranking them on a
