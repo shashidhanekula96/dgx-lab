@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from dgx_lab.catalog import model_by_id
 from dgx_lab.host import check_host
 from dgx_lab.paths import data_root, ensure_data_layout
 from dgx_lab.tracking import list_runs, read_lock_record, records_dir
@@ -68,14 +69,22 @@ def runtime_snapshot(root: Path | None = None) -> dict[str, Any]:
     admit_path = records_dir(root) / "admit.latest.json"
     smoke = _read_optional(smoke_path)
     admit = _read_optional(admit_path)
-    model_dir = root / "models" / "qwen3-8b"
+    from dgx_lab.model_server import read_serving  # model_server imports this module
+
+    model_dir: Path | None = None
+    served = read_serving(root).get("model_id")
+    if served:
+        try:
+            model_dir = Path(str(model_by_id(str(served), lab_root=root)["local_dir"]))
+        except (KeyError, ValueError):
+            model_dir = None
     return {
         "locked": lock is not None,
         "lock": lock,
         "smoke": smoke,
         "admit": admit,
-        "model_present": model_dir.exists() and any(model_dir.glob("*.safetensors")),
-        "model_dir": str(model_dir),
+        "model_present": bool(model_dir and model_dir.exists() and any(model_dir.glob("*.safetensors"))),
+        "model_dir": str(model_dir) if model_dir else None,
     }
 
 

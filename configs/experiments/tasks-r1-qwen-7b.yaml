@@ -4,7 +4,7 @@ name: tasks-r1-qwen-7b
 description: RLVR DeepSeek-R1-Distill-Qwen-7B on the same loopback vLLM server, one model at a time.
 
 runtime:
-  candidate: configs/runtime-candidates/qwen3-8b-spark.yaml
+  candidate: configs/runtime-candidates/vllm-arm64.yaml
 
 model:
   repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B

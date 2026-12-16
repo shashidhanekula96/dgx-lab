@@ -94,7 +94,7 @@ serve:
 ```
 
 For the digest-pinned Docker workflow (admit → serve → smoke → lock), see
-`./scripts/phase1 --help` and [spark-lab-plan.md](spark-lab-plan.md).
+`./scripts/phase1 --help` and the [CLI reference](reference/cli.md).
 
 ### A GPU box elsewhere (DGX, workstation, cloud VM): use an SSH tunnel
 

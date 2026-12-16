@@ -20,7 +20,7 @@ import type {
   TrainVerdict,
 } from '../../src/api/training'
 
-// Fixtures follow the frozen contract in docs/lab-schemas.md ("Training").
+// Fixtures follow the frozen contract in docs/reference/schemas.md ("Training").
 
 export const RUNNING_ID = '20261005T150000Z-aaaa1111'
 export const DONE_ID = '20261005T120000Z-bbbb2222'
@@ -159,7 +159,7 @@ export function preflightFor(config: TrainConfig, preset?: string): Preflight {
       leak: { test: cleaned ? 0 : 12, gold: 0 },
       length: { p50: 38, p95: 96, max: 410 },
     },
-    estimate: { effective_batch: effective, steps_per_epoch: perEpoch, total_steps: total, memory_gb: memory, fits: memory < 100, time_s: total * 1.5, overhead_s: 60, time_basis: 'measured' },
+    estimate: { effective_batch: effective, steps_per_epoch: perEpoch, total_steps: total, memory_gb: memory, gpu_total_gb: 128, fits: memory < 100, time_s: total * 1.5, overhead_s: 60, time_basis: 'measured' },
     baselines: { majority: 0.281, naive_bayes: 0.968, n_train: Math.min(rows, 20000), n_val: heldBack },
   }
 }

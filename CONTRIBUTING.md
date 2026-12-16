@@ -57,6 +57,13 @@ install check and a Docker build.
 8. Sign off your commits (`git commit -s`) to certify the
    [Developer Certificate of Origin](https://developercertificate.org/).
 
+## Documentation
+
+Docs live in `docs/` (index: [docs/README.md](docs/README.md)). When you change behaviour or configuration, update the
+one page that owns that fact: the matching guide for user steps, `docs/reference/` for commands, settings and metrics,
+`docs/reference/schemas.md` for contracts other code depends on, and `.env.example` for environment variables. Add a
+line to `CHANGELOG.md`. Use placeholders such as `<model-id>` in examples rather than naming one model, OS or dataset.
+
 ## How the code is laid out
 
 | Path | What lives there |
@@ -70,6 +77,11 @@ install check and a Docker build.
 | `src/dgx_lab/api/` | FastAPI routes, one file per area |
 | `web/src/pages/` | One folder or file per tab |
 | `configs/` | Model cards, datasets, prompts, scoring libraries, judges, KPI targets |
+
+The bigger picture is in [docs/architecture.md](docs/architecture.md), and the frozen contracts are in
+[docs/reference/schemas.md](docs/reference/schemas.md).
+
+## Adding a backend
 
 Model engines are resolved in `src/dgx_lab/endpoints.py`. An engine that speaks `/v1/chat/completions` usually needs
 only a new branch in `resolve()` and a card schema entry in `model_cards.validate_endpoint`.

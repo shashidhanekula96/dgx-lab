@@ -1,4 +1,4 @@
-# Runtime candidate for NVIDIA DGX Spark — optional profile.
+# vLLM runtime candidate for linux/arm64 hosts. NOT locked until smoke passes on this box.
 # Do not invent NVIDIA NIM digests. Record source + inspection date only.
 # Host ``requires`` apply only during admit of this candidate.
 
@@ -8,7 +8,7 @@ candidate:
   notes: >
     ARM64 platform digest from `docker buildx imagetools inspect vllm/vllm-openai:latest`.
     CUDA 13.0 hosts may prefer a cu130 nightly arm64 digest after local smoke.
-    Compatibility with sm_121 / Qwen3-8B is unclaimed until smoke succeeds here.
+    Compatibility with a given GPU and model is unclaimed until smoke succeeds here.
 
 requires:
   arch: [aarch64, arm64]
@@ -40,4 +40,4 @@ resources:
 fallback:
   engine: llama.cpp
   format: GGUF
-  note: "Use only if vLLM smoke fails on this Spark; primary path remains vLLM."
+  note: "Use only if vLLM smoke fails on this host; primary path remains vLLM."

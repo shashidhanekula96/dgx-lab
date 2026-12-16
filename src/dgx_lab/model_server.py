@@ -61,8 +61,8 @@ def _repo_root() -> Path:
 
 
 RUNTIME_CANDIDATES = {
-    "linux/arm64": "configs/runtime-candidates/qwen3-8b-spark.yaml",  # DGX Spark / GB10, the reference box
-    "linux/amd64": "configs/runtime-candidates/vllm-x86_64.yaml",
+    "linux/arm64": "configs/runtime-candidates/vllm-arm64.yaml",
+    "linux/amd64": "configs/runtime-candidates/vllm-amd64.yaml",
 }
 
 

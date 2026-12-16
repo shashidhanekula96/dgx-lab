@@ -61,8 +61,10 @@ export function BaselinesPanel({ baselines }: { baselines: Baselines }) {
 }
 
 /** Will it fit, how long, and what to watch. Answers come from the preflight. */
-export function EstimatePanel({ preflight, loading, error, memoryGb }: { preflight: Preflight | null; loading: boolean; error: string | null; memoryGb: number }) {
+export function EstimatePanel({ preflight, loading, error, memoryGb }: { preflight: Preflight | null; loading: boolean; error: string | null; memoryGb: number | null }) {
   const est = preflight?.estimate
+  // The server's reading (it knows unified memory) first, then the monitor's; null when neither can tell.
+  const totalGb = est?.gpu_total_gb ?? memoryGb
   return (
     <section className="panel train-estimate" aria-live="polite" aria-label="Estimate">
       <header>
@@ -75,10 +77,10 @@ export function EstimatePanel({ preflight, loading, error, memoryGb }: { preflig
           <div className="train-estimate-row">
             <div>
               <div className="k">Will it fit?</div>
-              <div className="v">{est.fits ? 'Yes' : 'Probably not'}</div>
-              <div className="s">{formatGb(est.memory_gb)} of {memoryGb} GB</div>
+              <div className="v">{est.fits == null ? 'Unknown' : est.fits ? 'Yes' : 'Probably not'}</div>
+              <div className="s">{formatGb(est.memory_gb)} of {totalGb ?? '?'} GB</div>
             </div>
-            <Bar value={est.memory_gb} max={memoryGb} tone={est.fits ? 'ok' : 'fail'} label={`Memory ${formatGb(est.memory_gb)} of ${memoryGb} GB`} />
+            {totalGb ? <Bar value={est.memory_gb} max={totalGb} tone={est.fits ? 'ok' : 'fail'} label={`Memory ${formatGb(est.memory_gb)} of ${totalGb} GB`} /> : null}
           </div>
           <div className="train-estimate-row">
             <div>

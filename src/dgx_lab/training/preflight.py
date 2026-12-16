@@ -28,7 +28,8 @@ from dgx_lab.training.runner import package_versions
 INSTALL_HINT = "uv sync --extra decision --extra train"
 NEEDED_PACKAGES = {"lora": ("peft", "accelerate"), "laya": ("laya",)}
 
-# One real run each on the GB10 (Laya batch 64; Qwen3-8B LoRA r16, batch 16, 256 tokens). Measured history overrides them.
+# Starting estimates from one run each on the reference hardware (Laya batch 64; an 8B LoRA r16, batch 16, 256 tokens).
+# Measured history on this machine overrides them.
 HEURISTIC_S_PER_STEP: dict[str, dict[str, float]] = {
     "laya": {"s_per_step": 2.1, "batch": 64},
     "lora": {"s_per_step": 2.2, "batch": 16, "params_b": 8.0},
@@ -38,7 +39,6 @@ OVERHEAD_S = {
     "laya": {"load": 10, "per_eval": 5, "finish": 20},
     "lora": {"load": 95, "per_eval": 22, "finish": 300},
 }
-GPU_TOTAL_GB_FALLBACK = 119.0  # DGX Spark (GB10) unified memory, used only when system memory cannot be read
 MEMORY_HEADROOM = 0.9  # the OS and other processes share unified memory
 BYTES_PER_PARAM = {
     "full": 16,
@@ -163,13 +163,13 @@ def _system_memory_gb() -> float | None:
         return None
 
 
-def _gpu_total_gb() -> float:
-    """The GPU's own memory; on unified-memory GPUs (DGX Spark GB10), where nvidia-smi reports no total, system RAM."""
+def _gpu_total_gb() -> float | None:
+    """The GPU's own memory; on unified-memory GPUs, where nvidia-smi reports no total, system RAM. None if unknown."""
     gpus = gpu_snapshot().get("gpus") or []
     total_mib = gpus[0].get("mem_total_mib") if gpus else None
     if total_mib:
         return round(total_mib / 1024.0, 1)
-    return _system_memory_gb() or GPU_TOTAL_GB_FALLBACK
+    return _system_memory_gb()
 
 
 def estimate_memory_gb(config: dict[str, Any], params_b: float) -> float:
@@ -227,7 +227,7 @@ def estimate(config: dict[str, Any], n_train: int, params_b: float | None, lab: 
         **plan,
         "memory_gb": memory,
         "gpu_total_gb": total_gb,
-        "fits": None if memory is None else memory <= total_gb * MEMORY_HEADROOM,
+        "fits": None if memory is None or total_gb is None else memory <= total_gb * MEMORY_HEADROOM,
         "time_s": round(seconds * plan["total_steps"] + overhead),
         "overhead_s": round(
             overhead
@@ -374,6 +374,13 @@ def preflight(raw_config: Any, root: Path | None = None) -> dict[str, Any]:
                     "Lower micro batch or max_len, or use LoRA."
                 )
             warnings = _warnings(config, data, plan)
+            if plan["fits"] is None and plan["memory_gb"] is not None:
+                warnings.append(
+                    {
+                        "level": "info",
+                        "text": "GPU memory could not be read, so the memory fit was not checked.",
+                    }
+                )
             if plan["time_s"] > LONG_RUN_S and config["data"]["limit"] is None:
                 warnings.append(
                     {

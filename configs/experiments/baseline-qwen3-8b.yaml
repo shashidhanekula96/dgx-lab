@@ -4,7 +4,7 @@ name: baseline-qwen3-8b
 description: Phase 1 baseline — Qwen3-8B on digest-pinned ARM64 vLLM (loopback).
 
 runtime:
-  candidate: configs/runtime-candidates/qwen3-8b-spark.yaml
+  candidate: configs/runtime-candidates/vllm-arm64.yaml
 
 model:
   repo: Qwen/Qwen3-8B

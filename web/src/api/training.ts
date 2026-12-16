@@ -115,7 +115,8 @@ export type PreflightEstimate = {
   steps_per_epoch: number
   total_steps: number
   memory_gb: number
-  fits: boolean
+  gpu_total_gb?: number | null
+  fits: boolean | null
   time_s: number
   overhead_s?: number | null
   time_basis: 'measured' | 'heuristic'

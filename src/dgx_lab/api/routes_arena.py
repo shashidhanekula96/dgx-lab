@@ -39,7 +39,7 @@ def _token() -> str:
 
 
 class MatchBody(BaseModel):
-    model_id: str = "qwen3-8b"
+    model_id: str
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
 
 

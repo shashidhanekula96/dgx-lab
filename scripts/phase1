@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Shashikanth Dhanekula
 # SPDX-License-Identifier: MIT
-# vLLM runtime workflow: host check, download, admit, serve, smoke, lock (DGX Spark or any NVIDIA GPU host).
+# vLLM runtime workflow on any NVIDIA GPU host (arm64 or amd64): host check, download, admit, serve, smoke, lock.
 # Subcommands: init | check-host | download-model | admit | serve | stop | smoke | lock | run-baseline
 set -euo pipefail
 
@@ -11,15 +11,15 @@ export PYTHONPATH="${ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 DGX_LAB_ROOT="${DGX_LAB_ROOT:-${HOME}/dgx-lab}"
 case "$(uname -m)" in
-  x86_64|amd64) DEFAULT_CANDIDATE="vllm-x86_64.yaml" ;;
-  *) DEFAULT_CANDIDATE="qwen3-8b-spark.yaml" ;;  # DGX Spark / aarch64
+  x86_64|amd64) DEFAULT_CANDIDATE="vllm-amd64.yaml" ;;
+  *) DEFAULT_CANDIDATE="vllm-arm64.yaml" ;;
 esac
 CANDIDATE_CFG="${CANDIDATE_CFG:-${ROOT}/configs/runtime-candidates/${DEFAULT_CANDIDATE}}"
-EXPERIMENT_CFG="${EXPERIMENT_CFG:-${ROOT}/configs/experiments/baseline-qwen3-8b.yaml}"
+EXPERIMENT_CFG="${EXPERIMENT_CFG:-}"
 KPI_CFG="${KPI_CFG:-${ROOT}/configs/kpis/default.yaml}"
 GOLDEN="${GOLDEN:-${ROOT}/evals/golden/smoke.jsonl}"
-MODEL_DIR="${MODEL_DIR:-${DGX_LAB_ROOT}/models/qwen3-8b}"
-MODEL_REPO="${MODEL_REPO:-Qwen/Qwen3-8B}"
+MODEL_DIR="${MODEL_DIR:-}"
+MODEL_REPO="${MODEL_REPO:-}"
 SERVE_HOST="${SERVE_HOST:-127.0.0.1}"
 SERVE_PORT="${SERVE_PORT:-${DGX_LAB_MODEL_PORT:-8000}}"
 BASE_URL="http://${SERVE_HOST}:${SERVE_PORT}"
@@ -28,6 +28,7 @@ export DGX_LAB_MODEL_HOST="${SERVE_HOST}"
 export DGX_LAB_MODEL_BASE_URL="${BASE_URL}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
+need_id() { [[ -n "${1:-}" ]] || die "$2 needs a model id from configs/models (e.g. ./scripts/phase1 $2 <model-id>)"; }
 info() { echo "==> $*"; }
 
 need_uv() {
@@ -62,8 +63,12 @@ cmd_init() {
     "${DGX_LAB_ROOT}/records" \
     "${DGX_LAB_ROOT}/logs"
   need_uv
+  # Optional extras are opt-in: the base install (UI, benchmarks, Ollama, endpoints, vLLM serving) needs no PyTorch.
   local extras="${DGX_LAB_EXTRAS-}"
-  if [[ -z "${DGX_LAB_EXTRAS+x}" ]] && command -v nvidia-smi >/dev/null 2>&1; then extras="decision"; fi
+  if [[ -z "${extras}" ]] && command -v nvidia-smi >/dev/null 2>&1; then
+    info "NVIDIA GPU found. For fine-tuning or the Laya/JEV decision models, add the extras (downloads PyTorch, ~2 GB):"
+    info "  DGX_LAB_EXTRAS=\"train\" ./startup.sh   (or \"decision train\")"
+  fi
   local args=()
   for extra in ${extras}; do args+=(--extra "${extra}"); done
   (cd "${ROOT}" && uv sync --group dev ${args[@]+"${args[@]}"} --inexact)
@@ -146,7 +151,8 @@ PY
 # download-model / serve / stop run the same Python as the Models page
 # (dgx_lab.model_server), so the compose env, revision pin and records match.
 cmd_download_model() {
-  local model_id="${1:-qwen3-8b}"
+  local model_id="${1:-}"
+  need_id "${model_id}" download-model
   if [[ -z "${HF_TOKEN:-}" ]]; then
     echo "NOTE: HF_TOKEN not set. Public models may still download;"
     echo "      gated repos require: export HF_TOKEN=..."
@@ -169,7 +175,8 @@ PY
 }
 
 cmd_serve() {
-  local model_id="${1:-qwen3-8b}"
+  local model_id="${1:-}"
+  need_id "${model_id}" serve
   shift || true
   # The lab's vLLM container always publishes on 127.0.0.1 (deployments/vllm.compose.yaml).
   case "${SERVE_BIND_HOST:-127.0.0.1}" in
@@ -192,7 +199,8 @@ cmd_stop() {
 }
 
 cmd_smoke() {
-  apply_catalog "${1:-}"
+  need_id "${1:-}" smoke
+  apply_catalog "${1}"
   : "${DGX_LAB_API_TOKEN:?DGX_LAB_API_TOKEN required}"
   if [[ "${CATALOG_ENGINE:-}" == "jev" ]]; then
     die "JEV System 1 is scored with the decision runner on rlcd-choice-large / rlcd-noul-large / rlcd-sentiment-large, not smoke chat"
@@ -201,7 +209,7 @@ cmd_smoke() {
     die "Refusing smoke against non-loopback host ${SERVE_HOST}"
   fi
   info "Smoke chat completion against ${BASE_URL}"
-  DGX_LAB_API_TOKEN="${DGX_LAB_API_TOKEN}" BASE_URL="${BASE_URL}" SERVE_HOST="${SERVE_HOST}" \
+  DGX_LAB_API_TOKEN="${DGX_LAB_API_TOKEN}" SERVED_MODEL_NAME="${SERVED_MODEL_NAME}" BASE_URL="${BASE_URL}" SERVE_HOST="${SERVE_HOST}" \
   ALLOW_REMOTE_SMOKE="${ALLOW_REMOTE_SMOKE:-0}" DGX_LAB_ROOT="${DGX_LAB_ROOT}" py - <<'PY'
 import json, os, sys
 from pathlib import Path
@@ -211,7 +219,7 @@ allow_remote = os.environ.get("ALLOW_REMOTE_SMOKE") == "1"
 result = smoke_chat(
     base_url=os.environ["BASE_URL"],
     token=os.environ["DGX_LAB_API_TOKEN"],
-    model=os.environ.get("SERVED_MODEL_NAME", "qwen3-8b"),
+    model=os.environ["SERVED_MODEL_NAME"],
     bind_host=os.environ.get("SERVE_HOST", "127.0.0.1"),
     allow_remote=allow_remote,
 )
@@ -222,6 +230,8 @@ PY
 }
 
 cmd_lock() {
+  need_id "${1:-}" lock
+  apply_catalog "${1}"
   info "Locking admitted digest + model SHA (requires smoke OK)"
   DGX_LAB_ROOT="${DGX_LAB_ROOT}" MODEL_DIR="${MODEL_DIR}" py - <<'PY'
 import json, os, sys
@@ -249,6 +259,8 @@ PY
 }
 
 cmd_run_baseline() {
+  EXPERIMENT_CFG="${1:-${EXPERIMENT_CFG}}"
+  [[ -n "${EXPERIMENT_CFG}" ]] || die "run-baseline needs an experiment YAML (e.g. ./scripts/phase1 run-baseline configs/experiments/<file>.yaml)"
   : "${DGX_LAB_API_TOKEN:?DGX_LAB_API_TOKEN required}"
   info "Running baseline experiment with golden eval + KPI gates"
   dgxlab run "${EXPERIMENT_CFG}" --execute \
@@ -267,15 +279,16 @@ Copyright (c) 2026 Shashikanth Dhanekula — SPDX-License-Identifier: MIT
 Commands:
   init             Create ~/dgx-lab layout, uv sync (DGX_LAB_EXTRAS), API token
   check-host       Report whether this host can serve vLLM locally (else use Ollama / endpoints)
-  download-model [id]  Fetch a catalog model at a pinned HF commit. Default qwen3-8b
+  download-model <id> Fetch a catalog model at a pinned HF commit
   admit            Buildx preflight: digest-pinned VLLM_IMAGE has this host's platform
-  serve [id] [--no-wait] [--timeout s]
-                   Swap the loopback vLLM server to a catalog model (default qwen3-8b,
-                   127.0.0.1:8000, token-gated): stop, up, wait until served, smoke
+  serve <id> [--no-wait] [--timeout s]
+                   Swap the loopback vLLM server to a catalog model (127.0.0.1:8000,
+                   token-gated): stop, up, wait until served, smoke
   stop             docker compose down for the lab model server
-  smoke [id]       Loopback chat completion smoke test
-  lock             Persist admitted digest + model SHA after smoke OK
-  run-baseline     Freeze config, golden eval, KPI gates
+  smoke <id>       Loopback chat completion smoke test
+  lock <id>        Persist admitted digest + model SHA after smoke OK
+  run-baseline <experiment.yaml>
+                   Legacy: freeze config, golden eval, KPI gates
 
 Environment:
   VLLM_IMAGE               required for admit/serve (image@sha256:...)
@@ -288,8 +301,7 @@ Environment:
   ALLOW_REMOTE_SMOKE       set to 1 to smoke against a non-loopback BASE_URL
   DGX_LAB_OPERATOR         optional operator name stored on run records
 
-Windows tip:
-  Use: uv sync --group dev && uv run dgxlab check-host
+No GPU? Use Ollama or an OpenAI-compatible endpoint from the Models page instead.
 EOF
 }
 

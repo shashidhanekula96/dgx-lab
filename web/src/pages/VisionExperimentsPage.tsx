@@ -21,7 +21,7 @@ export function VisionExperimentsPage() {
   const [hfTrainSplit, setHfTrainSplit] = useState('train')
   const [hfTestSplit, setHfTestSplit] = useState('test')
   const [hfGoldSplit, setHfGoldSplit] = useState('validation')
-  const [visionModel, setVisionModel] = useState('qwen2.5-vl-3b')
+  const [visionModel, setVisionModel] = useState('')
   const [smokeImage, setSmokeImage] = useState('')
   const [visionPrompt, setVisionPrompt] = useState('Inspect the image and return a JSON object describing the observable state. Do not infer facts that are not visible.')
   const [downstreamPrompt, setDownstreamPrompt] = useState('Use this visual state to answer the task:\n{state}')
@@ -36,7 +36,7 @@ export function VisionExperimentsPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const experiments = usePoll(getVisionExperiments, 3000)
-  const smoke = usePoll(() => getVisionSmokeStatus(visionModel), 3000)
+  const smoke = usePoll(() => visionModel ? getVisionSmokeStatus(visionModel) : Promise.resolve(null), 3000)
   const job = usePoll(() => smokeJob ? getJob(smokeJob.id) : Promise.resolve(null), 1500)
   const visionModels = useMemo(() => models.filter((model) => model.modality === 'vision'), [models])
   const downstreamChoices = useMemo(() => models.filter((model) => model.modality !== 'vision' && model.installed && model.attachable), [models])
@@ -93,7 +93,7 @@ export function VisionExperimentsPage() {
       {error ? <div className="notice error">{error}</div> : null}
       <div className="card">
         <h2>1. Verify the vision serving runtime</h2>
-        <p>Download Qwen2.5-VL from Models, then run a multimodal smoke test against the pinned vLLM image. The sample must be inside the local DGX Lab data root.</p>
+        <p>Download a vision model (a card with <code>modality: vision</code>) from Models, then run a multimodal smoke test against the pinned vLLM image. The sample must be inside the local DGX Lab data root.</p>
         <div className="form-grid">
           <label className="field">Vision model<select value={visionModel} onChange={(e) => setVisionModel(e.target.value)}>{visionModels.map((model) => <option key={model.id} value={model.id}>{model.name} · {model.status}</option>)}</select></label>
           <label className="field">Local smoke image path<input value={smokeImage} onChange={(e) => setSmokeImage(e.target.value)} placeholder="~/dgx-lab/images/sample.jpg" /></label>

@@ -446,9 +446,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     ollama_ok = any(c.name == "ollama" and c.ok for c in report.checks)
     print("\nNext:")
     if report.ok:
-        print("  ./scripts/phase1 download-model qwen3-8b && ./scripts/phase1 serve qwen3-8b   # local vLLM")
+        print(
+            "  dgxlab download-model <model-id> && dgxlab serve <model-id>   # local vLLM; ids are in configs/models"
+        )
     if ollama_ok:
-        print("  Models tab -> Add model -> Ollama, or: dgxlab download-model ollama-qwen3-8b")
+        print("  Models tab -> Add model -> Ollama, or: dgxlab download-model <ollama-model-id>")
     if not report.ok and not ollama_ok:
         print(
             "  No local GPU serving here. Install Ollama (https://ollama.com) or add an OpenAI-compatible endpoint"
@@ -550,7 +552,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dgxlab",
         description=(
-            f"Config-as-code eval harness for OpenAI-compatible LLM endpoints ({AUTHOR}). {COPYRIGHT}."
+            f"DGX Lab: benchmark, evaluate and fine-tune LLMs on your own machine ({AUTHOR}). {COPYRIGHT}."
         ),
     )
     parser.add_argument("--version", action="version", version=f"dgx-lab {__version__}")
@@ -641,7 +643,7 @@ def build_parser() -> argparse.ArgumentParser:
     t_show.add_argument("run_id")
     t_start = train_sub.add_parser("start", help="Start a run from a config file, or again from a past run")
     source = t_start.add_mutually_exclusive_group(required=True)
-    source.add_argument("--config", type=Path, help="Training config JSON (see docs/lab-schemas.md)")
+    source.add_argument("--config", type=Path, help="Training config JSON (see docs/reference/schemas.md)")
     source.add_argument("--run", help="Re-run this run's stored config under a new name")
     t_start.add_argument("--stop-server", action="store_true", help="Stop the model server to free the GPU")
     t_resume = train_sub.add_parser(

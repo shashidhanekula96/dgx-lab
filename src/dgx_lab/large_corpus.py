@@ -659,14 +659,20 @@ def build_large(root: Path | None = None) -> list[dict[str, Any]]:
 
 
 def score_large(root: Path | None = None) -> list[dict[str, Any]]:
+    from dgx_lab.catalog import list_models
     from dgx_lab.pipeline import run_pipeline
 
+    # Oracle and baseline never call the model; any catalog card satisfies the run record.
+    models = list_models(lab_root=root)
+    if not models:
+        raise ValueError("No model cards in configs/models")
+    model_id = str(models[0]["id"])
     results = []
     for spec in LARGE:
         for runner in ("oracle", "baseline"):
             print(f"score {spec.id} {runner}", flush=True)
             result = run_pipeline(
-                model_id="qwen3-8b",
+                model_id=model_id,
                 dataset_id=spec.id,
                 split="gold",
                 runner=runner,

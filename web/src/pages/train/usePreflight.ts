@@ -34,9 +34,9 @@ export function usePreflight(config: TrainConfig | null, enabled: boolean, delay
   return { preflight: data, error, loading, replace: setData }
 }
 
-/** Total GPU memory in GB as the monitor reports it; 128 (DGX Spark unified memory) until it answers. */
-export function useGpuMemoryGb(): number {
-  const [gb, setGb] = useState(128)
+/** Total GPU memory in GB as the monitor reports it; null until it answers or when it cannot tell. */
+export function useGpuMemoryGb(): number | null {
+  const [gb, setGb] = useState<number | null>(null)
   useEffect(() => {
     getMonitor()
       .then((res) => {

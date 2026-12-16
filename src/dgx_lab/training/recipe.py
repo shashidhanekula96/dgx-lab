@@ -1,5 +1,5 @@
 """The data recipe: fixes applied to training rows before validation is carved out, and the issue finder behind
-``POST /api/training/data/issues``. Order and settings are in docs/lab-schemas.md ("Training, round 2").
+``POST /api/training/data/issues``. Order and settings are in docs/reference/schemas.md ("Training, round 2").
 
 Every fix reports a step ``{fix, setting, removed, added, examples}``. Anything that samples is seeded, so the same
 config always gives the same rows.
